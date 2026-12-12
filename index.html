@@ -187,6 +187,14 @@ a{color:inherit}
 .modal.on{opacity:1;visibility:visible}
 .mbox{width:min(520px,100%);max-height:90vh;overflow-y:auto;background:#141416;border:1px solid var(--line2);border-radius:22px;padding:22px;box-shadow:0 30px 80px rgba(0,0,0,.7);transform:translateY(10px);transition:transform .3s var(--ease)}
 .modal.on .mbox{transform:none}
+.mbox{position:relative}.mbox>h3:first-of-type{padding-right:44px}
+.xbtn{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--line);background:var(--card);color:var(--txt);flex:0 0 auto;transition:background .2s,border-color .2s}
+.xbtn:hover{background:var(--card2);border-color:var(--line2)}.xbtn svg{width:16px;height:16px}
+.mbox>.xbtn{position:absolute;top:16px;right:16px;z-index:2}
+.side .xbtn{display:none;margin-left:auto}
+.search .qx{position:absolute;right:6px;top:6px;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;color:var(--mut)}
+.search .qx:hover{color:var(--txt);background:var(--card2)}.search .qx svg{width:14px;height:14px}
+@media(max-width:860px){.side .xbtn{display:grid}}
 .mbox h3{font-family:var(--serif);font-weight:700;font-size:20px;letter-spacing:-.01em;margin-bottom:16px}
 .form{display:grid;gap:12px}
 .form label{display:grid;gap:5px;font-size:12px;color:var(--mut)}
@@ -195,6 +203,8 @@ a{color:inherit}
 .form textarea{height:90px;padding:10px 12px;resize:vertical}
 .form input:focus,.form select:focus,.form textarea:focus{border-color:var(--gold2)}
 .f2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.form label,.f2>*{min-width:0}.form input,.form select,.form textarea{width:100%;min-width:0}
+@media(max-width:520px){.f2{grid-template-columns:1fr}.mbox{padding:18px;border-radius:18px}.modal{padding:12px}}
 .mfoot{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}
 .toast{position:fixed;left:50%;bottom:26px;z-index:60;transform:translate(-50%,200%);visibility:hidden;transition:transform .4s var(--ease),visibility .4s;background:#1c1b1f;border:1px solid var(--line2);padding:12px 18px;border-radius:16px;font-size:13px;box-shadow:0 14px 40px rgba(0,0,0,.6)}
 .toast.on{transform:translate(-50%,0);visibility:visible}
@@ -327,7 +337,7 @@ a{color:inherit}
 
 <div class="app">
   <aside class="side" id="side">
-    <div class="brand"><img src="logo-ms.png" alt=""><div><b>Dr. Malcolm</b><small>CRM PREMIUM</small></div></div>
+    <div class="brand"><img src="logo-ms.png" alt=""><div><b>Dr. Malcolm</b><small>CRM PREMIUM</small></div><button class="xbtn" id="sideX" aria-label="Fechar menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <nav class="nav" id="nav">
       <button data-v="painel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>Painel</button>
       <button data-v="funil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 4h18l-7 9v6l-4 2v-8z"/></svg>Funil de vendas<span class="cnt soft" id="cFunil">0</span></button>
@@ -352,7 +362,7 @@ a{color:inherit}
     <header class="top">
       <button class="icon mnav" id="mBtn" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
       <h1 id="vTitle">Painel<small id="vSub"></small></h1>
-      <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="q" placeholder="Buscar paciente, telefone…" autocomplete="off"><div class="sres" id="qres" hidden></div></div>
+      <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="q" placeholder="Buscar paciente, telefone…" autocomplete="off"><button class="qx" id="qX" aria-label="Limpar busca" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div class="sres" id="qres" hidden></div></div>
       <button class="btn btn-g" id="newBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg><span>Novo</span></button>
     </header>
     <div class="content">

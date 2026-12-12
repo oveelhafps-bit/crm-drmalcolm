@@ -301,7 +301,7 @@ function drawContato(){const c=byC(DR.id);if(!c)return closeDrawer();const i=ETA
     <label style="display:flex;gap:10px;align-items:center;color:var(--txt)"><input type="checkbox" id="fFoto" ${c.consentFoto?"checked":""} style="width:18px;height:18px"> Autorizou uso de fotos de antes e depois</label>
     </div><div class="mfoot" style="justify-content:space-between">${isAdmin()?`<button class="btn btn-o btn-x btn-sm" id="fDel">Apagar contato</button>`:"<span></span>"}<button class="btn btn-g" id="fSave">Salvar dados</button></div>
     <p class="note" style="margin-top:14px">${isAdmin()?"Se o paciente pedir para apagar os dados (LGPD), use “Apagar contato”: remove a ficha, a conversa, o histórico e os horários.":"Pedido de apagar os dados (LGPD): avise o administrador, que pode apagar a ficha."}</p>`;
-  $("#drawer").innerHTML=`<div class="dr-h"><div class="av lg">${esc(ini(c.nome||"✦"))}</div><div style="min-width:0"><h2>${esc(nomeDe(c))}</h2><div class="muted" style="font-size:12.5px;margin-top:6px">${esc(telFmt(c.tel))||"Sem WhatsApp"} · desde ${dfmt(c.criado,{day:"2-digit",month:"short",year:"numeric"})}</div></div><button class="icon x" id="drX" aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  $("#drawer").innerHTML=`<div class="dr-h"><div class="av lg">${esc(ini(c.nome||"✦"))}</div><div style="min-width:0"><h2>${esc(nomeDe(c))}</h2><div class="muted" style="font-size:12.5px;margin-top:6px">${esc(telFmt(c.tel))||"Sem WhatsApp"} · desde ${dfmt(c.criado,{day:"2-digit",month:"short",year:"numeric"})}</div></div><button class="xbtn x" id="drX" aria-label="Fechar" style="margin-left:auto">${XSVG}</button></div>
   <div class="dr-b"><div class="actions"><button class="btn btn-wa btn-sm" id="dWa"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 00-8.6 15.1L2 22l5-1.3A10 10 0 1012 2zm5.3 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .1-3.3-.8-2.8-1.1-4.5-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .5l-.3.5-.4.4c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1.1c.2-.3.4-.2.6-.1l2 1c.3.1.5.2.5.3.1.2.1.7-.2 1.3z"/></svg>WhatsApp</button><button class="btn btn-o btn-sm" id="dTpl">Mensagem pronta</button><button class="btn btn-o btn-sm" id="dAg">Agendar</button><button class="btn btn-o btn-sm" id="dTr">Registrar procedimento</button></div>
   <div class="tabs">${Object.entries(tabs).map(([k,v])=>`<button class="${DR.tab===k?"on":""}" data-tab="${k}">${v}</button>`).join("")}</div>${body}</div>`;
   if(DR.tab==="conversa"){drawChat();loadConv(c.id).then(()=>{if(DR.tab==="conversa")drawChat()})}
@@ -318,7 +318,8 @@ function drawContato(){const c=byC(DR.id);if(!c)return closeDrawer();const i=ETA
 }
 
 /* ───────── MODAIS ───────── */
-function modal(html,onOpen){$("#mbox").innerHTML=html;$("#modal").classList.add("on");$$("[data-close]",$("#mbox")).forEach(b=>b.onclick=closeModal);onOpen&&onOpen();setTimeout(()=>$("#mbox input:not([type=checkbox]),#mbox select")?.focus(),60)}
+const XSVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+function modal(html,onOpen){$("#mbox").innerHTML=`<button class="xbtn" data-close aria-label="Fechar">${XSVG}</button>`+html;$("#modal").classList.add("on");$$("[data-close]",$("#mbox")).forEach(b=>b.onclick=closeModal);onOpen&&onOpen();setTimeout(()=>$("#mbox input:not([type=checkbox]),#mbox select")?.focus(),60)}
 function closeModal(){$("#modal").classList.remove("on")}
 function modalNovo(){modal(`<h3>Novo contato</h3><div class="form">
   <label>Nome<input id="nNome" placeholder="Nome do paciente"></label><div class="f2"><label>WhatsApp<input id="nTel" inputmode="tel" placeholder="(11) 90000-0000"></label><label>Unidade<select id="nUni">${UNIDADES.map(u=>`<option>${u}</option>`).join("")}</select></label></div>
@@ -665,8 +666,10 @@ $$(".nav button").forEach(b=>b.onclick=()=>go(b.dataset.v));
 $("#scrim").onclick=()=>{if($("#side").classList.contains("open")){$("#side").classList.remove("open");$("#scrim").classList.remove("on")}else closeDrawer()};
 $("#modal").onclick=e=>{if(e.target.id==="modal")closeModal()};
 $("#mBtn").onclick=()=>{$("#side").classList.add("open");$("#scrim").classList.add("on")};
+$("#sideX").onclick=()=>{$("#side").classList.remove("open");$("#scrim").classList.remove("on")};
+$("#qX").onclick=()=>{$("#q").value="";$("#qX").hidden=true;$("#qres").hidden=true;$("#q").focus()};
 $("#newBtn").onclick=()=>VIEW==="agenda"?modalAgenda({unidade:AG.uni}):modalNovo();
-$("#q").oninput=e=>search(e.target.value);
+$("#q").oninput=e=>{search(e.target.value);$("#qX").hidden=!e.target.value};
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){if($("#modal").classList.contains("on"))closeModal();else if(DR.id)closeDrawer()}if(e.key==="/"&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){e.preventDefault();$("#q").focus()}});
 
 (async function boot(){
