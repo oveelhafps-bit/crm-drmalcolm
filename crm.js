@@ -31,7 +31,7 @@ const ETP=Object.fromEntries(ETAPAS.map(e=>[e.id,e]));
 ETP.historico={id:"historico",n:"Contato antigo",c:"#8a8478"}; // veio do histórico do WhatsApp; fica fora do funil
 const ORIGENS={app:"App",instagram:"Instagram",indicacao:"Indicação",whatsapp:"WhatsApp direto",site:"Site",google:"Google",outro:"Outro"};
 const ORIG_CLS={app:"p-app",instagram:"p-ig",indicacao:"p-ind",whatsapp:"p-wa",site:"p-site",google:"p-site",outro:"p-out"};
-const RECURSOS={simulador:"Simulador IA",quiz:"Quiz",protocolo:"Meu protocolo",muse:"Muse",tratamento:"Página de tratamento",resultados:"Resultados",vaga:"Vaga de última hora",clube:"Clube",vip:"Lista VIP",outro:"App"};
+const RECURSOS={site:"Site",simulador:"Simulador IA",quiz:"Quiz",protocolo:"Meu protocolo",muse:"Muse",tratamento:"Página de tratamento",resultados:"Resultados",vaga:"Vaga de última hora",clube:"Clube",vip:"Lista VIP",outro:"App"};
 const TRATS=["Injetáveis Premium®","Harmonização Facial","Toxina Botulínica","Protocolo de Lábios","Rinomodelação","Peeling Químico","Rejuvenescimento de Pele","Bioestimulador de Colágeno","Harmonização Glútea","POWER GLÚTEO","Escleroterapia","Enzimas Localizadas","Protocolos de Emagrecimento","Nutracêuticos Prescritos","Tratamento Capilar","POWER MÚSCULO","Protocolo Anticatabólico","Performance e Vitalidade","Harmonização Íntima Masculina","Harmonização Íntima Feminina","Avaliação"];
 const UNIDADES=["Vila Formosa","Vila Diva"];
 const MOTIVOS=["Preço","Sem retorno","Escolheu outra clínica","Não era o momento","Distância","Contraindicação","Outro"];
@@ -137,7 +137,7 @@ function seed(){
 
 /* ───────── interface geral ───────── */
 let VIEW="painel";
-const TITLES={painel:["Painel","Visão geral da clínica hoje"],funil:["Funil de vendas","Arraste os cards para mudar a etapa"],leads:["Leads do app","Pessoas que chamaram pelo app — responda rápido"],conversas:["Conversas","WhatsApp da clínica: a Muse responde e chama você quando precisa"],muse:["Muse","A assistente com IA do WhatsApp da clínica"],pacientes:["Pacientes","Todos os contatos e históricos"],agenda:["Agenda","Avaliações e procedimentos por unidade"],retornos:["Retornos","Quem chamar hoje para voltar"],mensagens:["Mensagens prontas","Textos para o WhatsApp com o nome do paciente"],relatorios:["Relatórios","De onde vêm as vendas"],config:["Configurações","Equipe, prazos e dados"]};
+const TITLES={painel:["Painel","Visão geral da clínica hoje"],funil:["Funil de vendas","Arraste os cards para mudar a etapa"],leads:["Leads do app e do site","Pessoas que chamaram pelo app ou pelo site — responda rápido"],conversas:["Conversas","WhatsApp da clínica: a Muse responde e chama você quando precisa"],muse:["Muse","A assistente com IA do WhatsApp da clínica"],pacientes:["Pacientes","Todos os contatos e históricos"],agenda:["Agenda","Avaliações e procedimentos por unidade"],retornos:["Retornos","Quem chamar hoje para voltar"],mensagens:["Mensagens prontas","Textos para o WhatsApp com o nome do paciente"],relatorios:["Relatórios","De onde vêm as vendas"],config:["Configurações","Equipe, prazos e dados"]};
 function go(v){VIEW=v;$$(".nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));$$(".view").forEach(x=>x.classList.toggle("on",x.id==="v-"+v));
   const[t,s]=TITLES[v];$("#vTitle").firstChild.textContent=t;$("#vSub").textContent=s;$("#side").classList.remove("open");if(!DR.id)$("#scrim").classList.remove("on");if(location.hash!=="#"+v)history.replaceState(null,"","#"+v);render();$(".content").scrollTop=0}
 function render(){counts();({painel:rPainel,funil:rFunil,leads:rLeads,conversas:rConversas,muse:rMuse,pacientes:rPacientes,agenda:rAgenda,retornos:rRetornos,mensagens:rMsgs,relatorios:rRel,config:rConfig})[VIEW]()}
@@ -145,8 +145,9 @@ function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clea
 const byC=id=>S.contatos.find(c=>c.id===id);
 const isAdmin=()=>MODE==="demo"||S.me?.papel==="admin";
 const nomeDe=c=>c.nome||(c.codigo?`Lead do app · ${c.codigo}`:"Sem nome");
-const origPill=c=>`<span class="pill ${ORIG_CLS[c.origem]||"p-out"}"><i></i>${esc(ORIGENS[c.origem]||c.origem)}${c.origem==="app"&&c.recurso?" · "+esc(RECURSOS[c.recurso]||c.recurso):""}</span>`;
-const novosApp=()=>S.contatos.filter(c=>c.origem==="app"&&!c.visto);
+const origPill=c=>`<span class="pill ${ORIG_CLS[c.origem]||"p-out"}"><i></i>${esc(ORIGENS[c.origem]||c.origem)}${c.origem==="app"&&c.recurso&&c.recurso!=="site"?" · "+esc(RECURSOS[c.recurso]||c.recurso):""}</span>`;
+const doApp=c=>c.origem==="app"||c.origem==="site";
+const novosApp=()=>S.contatos.filter(c=>doApp(c)&&!c.visto);
 function counts(){const hoje=sod(now());
   $("#cLeads").textContent=novosApp().length;$("#cLeads").hidden=!novosApp().length;
   $("#cFunil").textContent=S.contatos.filter(c=>!["fechado","perdido"].includes(c.etapa)).length;
@@ -234,7 +235,7 @@ function moveTo(c,e){if(!c||c.etapa===e)return;
   setEtapa(c,e);toast(`${nomeDe(c)} → ${ETP[e].n}`);render()}
 
 /* ───────── LEADS DO APP ───────── */
-function rLeads(){const L=S.contatos.filter(c=>c.origem==="app").sort((a,b)=>b.criado-a.criado);const na=L.filter(c=>!c.visto),vis=L.filter(c=>c.visto).slice(0,20);
+function rLeads(){const L=S.contatos.filter(doApp).sort((a,b)=>b.criado-a.criado);const na=L.filter(c=>!c.visto),vis=L.filter(c=>c.visto).slice(0,20);
   const card=c=>`<div class="card" style="display:grid;gap:10px">
     <div style="display:flex;gap:12px;align-items:center"><div class="av">${esc(ini(c.nome||"✦"))}</div><div style="flex:1;min-width:0"><b style="font-size:15px">${esc(nomeDe(c))}</b><div class="muted" style="font-size:12px">${ago(c.criado)} · ${dfmt(c.criado)} ${hfmt(c.criado)}</div></div>${c.codigo?`<span class="pill p-app" title="O paciente envia este código na mensagem do WhatsApp">Código ${esc(c.codigo)}</span>`:""}</div>
     <div class="kv" style="margin:0"><div><small>Veio por</small>${esc(RECURSOS[c.recurso]||"App")}</div><div><small>Interesse</small>${esc(c.interesse||"—")}</div>${c.det?`<div style="grid-column:1/-1"><small>Detalhes</small>${esc(c.det)}</div>`:""}${c.lang&&c.lang!=="pt"?`<div><small>Idioma</small>${c.lang==="en"?"Inglês":"Espanhol"}</div>`:""}${c.indicadoPor?`<div><small>Indicação de</small>${esc(c.indicadoPor)}</div>`:""}</div>
@@ -266,7 +267,7 @@ function exportCSV(){const H=["Nome","WhatsApp","E-mail","Nascimento","Unidade",
 
 /* ───────── FICHA DO PACIENTE ───────── */
 let DR={id:null,tab:"resumo"};
-function openContato(id,tab){const c=byC(id);if(!c)return;DR={id,tab:tab||"resumo"};if(c.origem==="app"&&!c.visto){c.visto=true;DB.put("contatos",c);counts()}drawContato();$("#drawer").classList.add("on");$("#scrim").classList.add("on")}
+function openContato(id,tab){const c=byC(id);if(!c)return;DR={id,tab:tab||"resumo"};if(doApp(c)&&!c.visto){c.visto=true;DB.put("contatos",c);counts()}drawContato();$("#drawer").classList.add("on");$("#scrim").classList.add("on")}
 function closeDrawer(){$("#drawer").classList.remove("on");$("#scrim").classList.remove("on");DR.id=null;render()}
 function drawContato(){const c=byC(DR.id);if(!c)return closeDrawer();const i=ETAPAS.findIndex(e=>e.id===c.etapa);
   const prox=S.agenda.filter(a=>a.cid===c.id&&a.inicio>now()&&a.status!=="cancelado").sort((a,b)=>a.inicio-b.inicio)[0];
