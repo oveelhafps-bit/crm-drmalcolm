@@ -1,0 +1,680 @@
+/* CRM Dr. Malcolm Spercel — funciona em modo demonstração (dados no navegador)
+   ou ligado ao servidor (Cloudflare Worker + D1), recebendo os leads do app. */
+"use strict";
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const DAY=864e5, now=()=>Date.now();
+const brl=v=>(+v||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL",maximumFractionDigits:0});
+const dfmt=(t,o={day:"2-digit",month:"2-digit"})=>new Date(t).toLocaleDateString("pt-BR",o);
+const hfmt=t=>new Date(t).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
+const sod=t=>{const d=new Date(t);d.setHours(0,0,0,0);return d.getTime()};
+const ago=t=>{const m=Math.round((now()-t)/6e4);if(m<1)return"agora";if(m<60)return`há ${m} min`;const h=Math.round(m/60);if(h<24)return`há ${h} h`;const d=Math.round(h/24);return d===1?"ontem":`há ${d} dias`};
+const ini=n=>(n||"?").trim().split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join("").toUpperCase()||"?";
+const digits=s=>String(s||"").replace(/\D/g,"");
+const telFmt=t=>{const d=digits(t);if(d.length===11)return`(${d.slice(0,2)}) ${d.slice(2,7)}-${d.slice(7)}`;if(d.length===10)return`(${d.slice(0,2)}) ${d.slice(2,6)}-${d.slice(6)}`;return t||""};
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+
+/* Endereço do servidor da clínica. Depois de publicar, coloque aqui para ninguém precisar digitar. */
+const SERVIDOR_PADRAO="";
+const BLOQUEIO_MIN=15; // minutos sem uso até pedir a senha de novo
+
+/* ───────── listas da clínica ───────── */
+const ETAPAS=[
+ {id:"novo",n:"Novo lead",c:"#d9bf72"},
+ {id:"conversa",n:"Em conversa",c:"#7aa8e0"},
+ {id:"agendado",n:"Avaliação agendada",c:"#a98bd6"},
+ {id:"compareceu",n:"Compareceu",c:"#e0b04f"},
+ {id:"fechado",n:"Fechou",c:"#4fbf8b"},
+ {id:"perdido",n:"Perdido",c:"#e07a6a"}];
+const ETP=Object.fromEntries(ETAPAS.map(e=>[e.id,e]));
+ETP.historico={id:"historico",n:"Contato antigo",c:"#8a8478"}; // veio do histórico do WhatsApp; fica fora do funil
+const ORIGENS={app:"App",instagram:"Instagram",indicacao:"Indicação",whatsapp:"WhatsApp direto",site:"Site",google:"Google",outro:"Outro"};
+const ORIG_CLS={app:"p-app",instagram:"p-ig",indicacao:"p-ind",whatsapp:"p-wa",site:"p-site",google:"p-site",outro:"p-out"};
+const RECURSOS={simulador:"Simulador IA",quiz:"Quiz",protocolo:"Meu protocolo",muse:"Muse",tratamento:"Página de tratamento",resultados:"Resultados",vaga:"Vaga de última hora",clube:"Clube",vip:"Lista VIP",outro:"App"};
+const TRATS=["Injetáveis Premium®","Harmonização Facial","Toxina Botulínica","Protocolo de Lábios","Rinomodelação","Peeling Químico","Rejuvenescimento de Pele","Bioestimulador de Colágeno","Harmonização Glútea","POWER GLÚTEO","Escleroterapia","Enzimas Localizadas","Protocolos de Emagrecimento","Nutracêuticos Prescritos","Tratamento Capilar","POWER MÚSCULO","Protocolo Anticatabólico","Performance e Vitalidade","Harmonização Íntima Masculina","Harmonização Íntima Feminina","Avaliação"];
+const UNIDADES=["Vila Formosa","Vila Diva"];
+const MOTIVOS=["Preço","Sem retorno","Escolheu outra clínica","Não era o momento","Distância","Contraindicação","Outro"];
+const STATUS_AG={agendado:"Agendado",confirmado:"Confirmado",compareceu:"Compareceu",faltou:"Faltou",cancelado:"Cancelado"};
+/* Prazos de retorno sugeridos — o Dr. Malcolm confirma/ajusta em Configurações */
+const RETORNO_PADRAO={"Toxina Botulínica":120,"Protocolo de Lábios":240,"Harmonização Facial":270,"Injetáveis Premium®":180,"Rinomodelação":365,"Bioestimulador de Colágeno":120,"Peeling Químico":30,"Rejuvenescimento de Pele":30,"Enzimas Localizadas":15,"Escleroterapia":30,"Tratamento Capilar":30,"Protocolos de Emagrecimento":30,"Harmonização Glútea":180,"POWER GLÚTEO":180};
+const MSG_PADRAO=[
+ {id:"boasvindas",n:"Primeiro contato",t:"Olá, {nome}! Aqui é da equipe do Dr. Malcolm Spercel ✨ Vi seu interesse em {tratamento}. Posso te ajudar a agendar uma avaliação? Temos horários na unidade {unidade}."},
+ {id:"confirmar",n:"Confirmar consulta",t:"Olá, {nome}! Passando para confirmar sua avaliação com o Dr. Malcolm {data} às {hora}, na unidade {unidade}. Podemos confirmar? 🙏"},
+ {id:"lembrete",n:"Lembrete do dia",t:"Bom dia, {nome}! Lembrando da sua consulta hoje às {hora} na unidade {unidade}. Até logo!"},
+ {id:"posconsulta",n:"Pós-procedimento",t:"Olá, {nome}! Como você está se sentindo após o procedimento de {tratamento}? Qualquer dúvida, estamos por aqui."},
+ {id:"retorno",n:"Hora do retorno",t:"Olá, {nome}! Já está chegando a hora do retorno de {tratamento}. Quer que eu veja um horário para você?"},
+ {id:"aniversario",n:"Aniversário",t:"Feliz aniversário, {nome}! 🎉 Toda a equipe do Dr. Malcolm deseja um ano incrível para você."},
+ {id:"reativar",n:"Reativar paciente",t:"Olá, {nome}! Sentimos sua falta por aqui. Que tal agendarmos uma avaliação para planejar seus próximos cuidados?"},
+ {id:"faltou",n:"Faltou à consulta",t:"Olá, {nome}! Sentimos sua falta na consulta de hoje. Quer remarcar para outro dia?"}];
+
+/* ───────── estado e dados ───────── */
+const S={contatos:[],agenda:[],cfg:{},users:[],me:null,msgs:{},whatsapp:false,importacao:null};
+const SESS=LS.get("crm_sess",null); // {mode:"demo"|"server", api, token, me}
+let MODE=SESS?.mode||null;
+const cfg=k=>({retorno:RETORNO_PADRAO,msgs:MSG_PADRAO,wa:"",...S.cfg})[k];
+
+async function api(path,body,method){
+  const r=await fetch(SESS.api.replace(/\/$/,"")+path,{method:method||(body?"POST":"GET"),headers:{"content-type":"application/json",authorization:"Bearer "+SESS.token},body:body?JSON.stringify(body):undefined});
+  if(r.status===401){LS.del("crm_sess");location.reload();throw new Error("sessão expirada")}
+  if(!r.ok)throw new Error((await r.json().catch(()=>({}))).erro||("erro "+r.status));
+  return r.json();
+}
+const DB={
+  async load(){
+    if(MODE==="demo"){const d=LS.get("crm_demo_v2",null)||seed();Object.assign(S,d);S.msgs=d.msgs||{};S.importacao=d.importacao||null;S.me=SESS.me;return}
+    const d=await api("/crm/dados");Object.assign(S,{contatos:d.contatos||[],agenda:d.agenda||[],cfg:d.cfg||{},users:d.users||[],me:d.me,whatsapp:!!d.whatsapp,importacao:d.importacao||null});DB.since=d.agora;
+  },
+  saveDemo(){if(MODE==="demo")LS.set("crm_demo_v2",{contatos:S.contatos,agenda:S.agenda,cfg:S.cfg,msgs:S.msgs,importacao:S.importacao})},
+  async put(tipo,item){item.upd=now();const L=S[tipo];const i=L.findIndex(x=>x.id===item.id);i<0?L.unshift(item):(L[i]=item);
+    if(MODE==="demo")return DB.saveDemo();
+    try{await api("/crm/salvar",{tipo,item})}catch(e){toast("Não foi possível salvar no servidor: "+e.message)}},
+  async del(tipo,id){S[tipo]=S[tipo].filter(x=>x.id!==id);if(MODE==="demo")return DB.saveDemo();try{await api("/crm/apagar",{tipo,id})}catch(e){toast("Erro ao apagar: "+e.message)}},
+  async putCfg(c){S.cfg={...S.cfg,...c};if(MODE==="demo")return DB.saveDemo();try{await api("/crm/config",S.cfg)}catch(e){toast("Erro: "+e.message)}},
+  async poll(){if(MODE!=="server")return;try{const d=await api("/crm/dados?desde="+(DB.since||0));DB.since=d.agora;let novos=0;if(d.importacao)S.importacao=d.importacao;
+    for(const t of["contatos","agenda"])for(const it of d[t]||[]){const i=S[t].findIndex(x=>x.id===it.id);if(it.apagado){if(i>=0)S[t].splice(i,1);continue}if(i<0){S[t].unshift(it);if(t==="contatos"&&it.origem==="app"&&!it.visto)novos++}else if((it.upd||0)>(S[t][i].upd||0))S[t][i]=it}
+    if(novos){toast(`✦ ${novos} novo${novos>1?"s":""} lead${novos>1?"s":""} do app`);ping();avisoPC("Novo lead do app",`${novos} pessoa${novos>1?"s":""} chamou pelo app`)}
+    if(CV.id&&(d.contatos||[]).some(x=>x.id===CV.id))await loadConv(CV.id);
+    const al=(d.contatos||[]).filter(x=>x.alerta&&x.upd>(DB.lastAlert||0));if(al.length){DB.lastAlert=now();ping();const u=al.find(x=>x.alerta==="urgente");avisoPC(u?"⚠ Urgente no WhatsApp":"A Muse chamou a recepção",`${nomeDe(u||al[0])}: ${ALERTA[(u||al[0]).alerta]||""}`)}
+    if(VIEW==="conversas"){rConvList();drawChat();counts()}
+    else if(["muse","mensagens","config"].includes(VIEW)){counts();const hb=$("#histBox");if(hb&&VIEW==="muse"){hb.outerHTML=histCard();bindHist()}}  // telas com formulário não são redesenhadas (não perde o que está sendo digitado)
+    else render();if(DR.id&&DR.tab==="conversa")drawChat()}catch(e){}}
+};
+function ping(){try{const a=new AudioContext(),o=a.createOscillator(),g=a.createGain();o.frequency.value=880;o.connect(g);g.connect(a.destination);g.gain.setValueAtTime(.0001,a.currentTime);g.gain.exponentialRampToValueAtTime(.15,a.currentTime+.02);g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+.5);o.start();o.stop(a.currentTime+.5)}catch(e){}}
+
+/* ───────── dados fictícios de demonstração ───────── */
+function seed(){
+  let s=20261212;const R=()=>{s=(s*1664525+1013904223)%4294967296;return s/4294967296};const pick=a=>a[Math.floor(R()*a.length)];
+  const NOMES=["Ana Paula Ribeiro","Bruno Carvalho","Camila Duarte","Daniela Moura","Eduardo Lins","Fernanda Rocha","Gabriela Nunes","Helena Prado","Isabela Torres","Juliana Freitas","Karina Lopes","Larissa Mendes","Marcos Tavares","Natália Barros","Olívia Campos","Patrícia Vieira","Rafaela Dias","Renata Siqueira","Sabrina Couto","Tatiane Reis","Vanessa Pires","Viviane Antunes","Beatriz Lacerda","Carolina Brito","Débora Fontes","Elaine Matos","Flávia Guedes","Giovana Paes","Priscila Amaral","Rodrigo Sales","Thaís Monteiro","Letícia Arruda","Mariana Costa","Aline Ferraz","Cláudia Peixoto","Jéssica Rangel","Lucas Barreto","Simone Teles"];
+  const ORIG_W=["app","app","app","app","instagram","instagram","indicacao","indicacao","whatsapp","site","google"];
+  const TOP=["Toxina Botulínica","Protocolo de Lábios","Harmonização Facial","Bioestimulador de Colágeno","Rinomodelação","Injetáveis Premium®","Enzimas Localizadas","Harmonização Glútea","Peeling Químico","Protocolos de Emagrecimento","Tratamento Capilar"];
+  const VAL={"Toxina Botulínica":1400,"Protocolo de Lábios":1900,"Harmonização Facial":6500,"Bioestimulador de Colágeno":2800,"Rinomodelação":2600,"Injetáveis Premium®":3500,"Enzimas Localizadas":900,"Harmonização Glútea":7800,"Peeling Químico":700,"Protocolos de Emagrecimento":2200,"Tratamento Capilar":1200};
+  const REC=[["simulador","Lábios · moderado","Protocolo de Lábios"],["simulador","Rugas da testa e olhos · sutil","Toxina Botulínica"],["simulador","Harmonização completa · moderado","Harmonização Facial"],["quiz","Objetivo: rejuvenescer · Quando: este mês"],["protocolo","Lábios + Toxina · Vila Formosa"],["muse","Dúvida: quanto tempo dura o botox?"],["tratamento","Página: Rinomodelação"],["resultados","Galeria: Harmonização Facial"]];
+  const ETW=["novo","novo","conversa","conversa","conversa","agendado","agendado","compareceu","fechado","fechado","fechado","fechado","perdido","perdido"];
+  const contatos=[],agenda=[];const T0=now();
+  NOMES.forEach((nome,i)=>{
+    const origem=i<3?"app":pick(ORIG_W);const etapa=i<3?"novo":pick(ETW);
+    const aberto=["novo","conversa","agendado","compareceu"].includes(etapa);
+    const criado=T0-Math.floor(R()*(aberto?12:150))*DAY-Math.floor(R()*20)*36e5-(i<3?0:DAY);
+    const interesse=pick(TOP);const unidade=pick(UNIDADES);
+    const c={id:"c"+i+uid(),nome,tel:"119"+String(Math.floor(R()*9e7)+1e7),email:"",nasc:"",unidade,origem,interesse,etapa,valor:VAL[interesse]||1500,resp:pick(["Recepção","Dr. Malcolm"]),criado,upd:criado,visto:i>=3,hist:[],trats:[],consentFoto:R()>.4,lgpd:true,notas:""};
+    const m=new Date(1985+Math.floor(R()*20),Math.floor(R()*12),1+Math.floor(R()*27));if(i%5===0)m.setMonth(new Date().getMonth());c.nasc=m.toISOString().slice(0,10);
+    if(origem==="app"){const r=pick(REC);c.recurso=r[0];c.det=r[1];if(r[2]){c.interesse=r[2];c.valor=VAL[r[2]]}if(r[0]==="tratamento")c.interesse="Rinomodelação";c.codigo=Math.floor(R()*1679616).toString(36).toUpperCase().padStart(4,"K");if(i<3){c.tel="";c.criado=T0-(i+1)*47*6e4;c.nome=i===2?"":nome}}
+    if(origem==="indicacao")c.indicadoPor=pick(NOMES);
+    c.hist.push({t:c.criado,tipo:origem==="app"?"app":"criado",txt:origem==="app"?`Chegou pelo app · ${RECURSOS[c.recurso]}${c.det?" — "+c.det:""}`:`Lead criado · origem ${ORIGENS[origem]}`,by:origem==="app"?"App":"Recepção"});
+    const idx=ETAPAS.findIndex(e=>e.id===etapa);
+    if(idx>=1&&etapa!=="perdido")c.hist.push({t:c.criado+36e5*3,tipo:"wa",txt:"Conversa iniciada no WhatsApp",by:"Recepção"});
+    if(idx>=2&&etapa!=="perdido"){
+      const fut=etapa==="agendado";const d=new Date(fut?T0+Math.floor(R()*6)*DAY:c.criado+Math.floor(3+R()*6)*DAY);
+      d.setHours(9+Math.floor(R()*9),R()>.5?30:0,0,0);if(d.getDay()===0)d.setDate(d.getDate()+1);
+      const a={id:"a"+uid(),cid:c.id,nome,trat:etapa==="agendado"?"Avaliação":interesse,unidade,inicio:d.getTime(),dur:60,status:fut?(R()>.5?"confirmado":"agendado"):"compareceu",obs:"",upd:T0};
+      agenda.push(a);c.hist.push({t:c.criado+36e5*5,tipo:"agenda",txt:`Avaliação marcada para ${dfmt(a.inicio)} às ${hfmt(a.inicio)} · ${unidade}`,by:"Recepção"});
+    }
+    if(etapa==="fechado"){const dt=Math.min(T0-DAY,c.criado+Math.floor(5+R()*10)*DAY);c.trats.push({id:uid(),data:dt,trat:interesse,valor:c.valor,unidade,obs:""});c.hist.push({t:dt,tipo:"trat",txt:`Procedimento realizado: ${interesse} · ${brl(c.valor)}`,by:"Dr. Malcolm"});c.ultimo=dt;
+      if(R()>.6){const t2=pick(TOP);const d2=dt-Math.floor(100+R()*200)*DAY;c.trats.unshift({id:uid(),data:d2,trat:t2,valor:VAL[t2]||1500,unidade,obs:""})}}
+    if(etapa==="perdido"){c.motivo=pick(MOTIVOS);c.hist.push({t:c.criado+DAY*4,tipo:"etapa",txt:`Marcado como perdido · ${c.motivo}`,by:"Recepção"})}
+    contatos.push(c);
+  });
+  // agenda da semana atual com mais horários
+  const seg=sod(T0)-((new Date(T0).getDay()+6)%7)*DAY;
+  for(let k=0;k<16;k++){const c=pick(contatos.filter(x=>x.etapa!=="perdido"&&x.nome));const d=new Date(seg+Math.floor(R()*6)*DAY);d.setHours(9+Math.floor(R()*10),R()>.5?30:0,0,0);
+    if(agenda.some(a=>Math.abs(a.inicio-d.getTime())<36e5&&a.unidade===c.unidade))continue;
+    const past=d.getTime()<T0;agenda.push({id:"a"+uid(),cid:c.id,nome:c.nome,trat:c.etapa==="fechado"?pick(TOP):"Avaliação",unidade:c.unidade,inicio:d.getTime(),dur:pick([30,60,60,90]),status:past?pick(["compareceu","compareceu","compareceu","faltou"]):pick(["agendado","confirmado"]),obs:"",upd:T0})}
+  // conversas de exemplo com a Muse no WhatsApp
+  const msgs={};const H=(min)=>T0-min*6e4;const byN=n=>contatos.find(c=>c.nome===n);
+  const conv=(c,arr,extra)=>{if(!c)return;c.wa="55"+digits(c.tel);msgs[c.id]=arr.map(([min,de,txt,by],i)=>({id:c.id+"m"+i,cid:c.id,t:H(min),de,txt,by}));const L=msgs[c.id][msgs[c.id].length-1];
+    Object.assign(c,{ultimaMsg:L.t,ultimaIn:Math.max(...msgs[c.id].filter(m=>m.de==="paciente").map(m=>m.t)),prev:L.txt.slice(0,140),prevDe:L.de,modo:"muse"},extra||{})};
+  conv(byN("Rafaela Dias"),[[38,"paciente","Oi, fiz preenchimento labial ontem com o Dr. Malcolm"],[37,"muse","Oi, Rafaela! Que bom falar com você. Como você está se sentindo depois do procedimento?"],[33,"paciente","O lábio está ficando roxo num canto e dói muito, está mais inchado que ontem"],[32,"muse","Rafaela, sinto muito! Por favor, procure atendimento agora mesmo. Se piorar, ligue 192 ou vá ao pronto-socorro. Já avisei a equipe do Dr. Malcolm para falar com você imediatamente."]],
+    {alerta:"urgente",modo:"humano",naoLidas:1,interesse:"Protocolo de Lábios"});
+  const ju=byN("Juliana Freitas");conv(ju,[[95,"paciente","Boa tarde! Queria saber sobre preenchimento de lábios"],[94,"muse","Boa tarde! Sou a Muse, assistente do Dr. Malcolm ✨ O Protocolo de Lábios usa ácido hialurônico para dar contorno, hidratação e volume na medida certa. Leva cerca de 40 minutos e dura em média de 6 a 12 meses. Posso saber seu nome?"],[90,"paciente","Juliana! Fica natural? Tenho medo de ficar exagerado"],[89,"muse","Juliana, o objetivo é justamente respeitar o formato do seu lábio: a quantidade e a técnica são definidas pelo Dr. Malcolm na avaliação. Quer que eu veja um horário para você?"],[60,"paciente","Quero sim! Sábado de manhã na Vila Formosa seria ótimo"],[59,"muse","Perfeito, Juliana! Anotei sábado de manhã na Vila Formosa. A equipe vai confirmar o horário com você em instantes 💛"]],
+    {alerta:"agendar",modo:"humano",naoLidas:0,interesse:"Protocolo de Lábios",unidade:"Vila Formosa",preferencia:"sábado de manhã"});
+  if(ju)ju.hist.push({t:H(59),tipo:"muse",txt:"Muse anotou interesse: Protocolo de Lábios · unidade: Vila Formosa · prefere: sábado de manhã",by:"Muse"},{t:H(59),tipo:"muse",txt:"Quer agendar · Muse passou para a recepção",by:"Muse"});
+  conv(byN("Patrícia Vieira"),[[14,"paciente","Oi! Quanto tempo dura o botox?"],[13,"muse","Oi! A toxina botulínica dura em média de 4 a 6 meses. O efeito começa entre 3 e 7 dias e fica completo em cerca de 15 dias 😊"],[6,"paciente","E quanto custa?"],[5,"muse","O valor é definido na avaliação, porque o Dr. Malcolm planeja a dose para cada pessoa. Quer que eu veja um horário de avaliação para você?"]],{interesse:"Toxina Botulínica",naoLidas:0});
+  conv(byN("Bruno Carvalho"),[[300,"paciente","Bom dia, vocês atendem homens para harmonização?"],[299,"muse","Bom dia! Sim, o Dr. Malcolm atende homens e mulheres, sempre buscando um resultado natural. Posso saber seu nome?"],[290,"paciente","Bruno. Queria falar com alguém sobre um caso específico"],[289,"muse","Claro, Bruno! Já chamei alguém da equipe para falar com você 😊"],[250,"equipe","Oi Bruno, aqui é a Bia da recepção! Pode me contar um pouco mais?","Bia (recepção)"]],{modo:"humano"});
+  conv(byN("Helena Prado"),[[1500,"paciente","Oi, onde fica a unidade da Vila Diva?"],[1499,"muse","Oi! A unidade Vila Diva fica na Av. Sapopemba, 4255, sala 04. Quer agendar uma avaliação por lá?"],[1490,"paciente","Obrigada! Vou ver minha agenda e volto"],[1489,"muse","Combinado! Estou por aqui quando quiser ✨"]]);
+  return{contatos,agenda,cfg:{},msgs};
+}
+
+/* ───────── interface geral ───────── */
+let VIEW="painel";
+const TITLES={painel:["Painel","Visão geral da clínica hoje"],funil:["Funil de vendas","Arraste os cards para mudar a etapa"],leads:["Leads do app","Pessoas que chamaram pelo app — responda rápido"],conversas:["Conversas","WhatsApp da clínica: a Muse responde e chama você quando precisa"],muse:["Muse","A assistente com IA do WhatsApp da clínica"],pacientes:["Pacientes","Todos os contatos e históricos"],agenda:["Agenda","Avaliações e procedimentos por unidade"],retornos:["Retornos","Quem chamar hoje para voltar"],mensagens:["Mensagens prontas","Textos para o WhatsApp com o nome do paciente"],relatorios:["Relatórios","De onde vêm as vendas"],config:["Configurações","Equipe, prazos e dados"]};
+function go(v){VIEW=v;$$(".nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));$$(".view").forEach(x=>x.classList.toggle("on",x.id==="v-"+v));
+  const[t,s]=TITLES[v];$("#vTitle").firstChild.textContent=t;$("#vSub").textContent=s;$("#side").classList.remove("open");if(location.hash!=="#"+v)history.replaceState(null,"","#"+v);render();$(".content").scrollTop=0}
+function render(){counts();({painel:rPainel,funil:rFunil,leads:rLeads,conversas:rConversas,muse:rMuse,pacientes:rPacientes,agenda:rAgenda,retornos:rRetornos,mensagens:rMsgs,relatorios:rRel,config:rConfig})[VIEW]()}
+function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove("on"),2800)}
+const byC=id=>S.contatos.find(c=>c.id===id);
+const isAdmin=()=>MODE==="demo"||S.me?.papel==="admin";
+const nomeDe=c=>c.nome||(c.codigo?`Lead do app · ${c.codigo}`:"Sem nome");
+const origPill=c=>`<span class="pill ${ORIG_CLS[c.origem]||"p-out"}"><i></i>${esc(ORIGENS[c.origem]||c.origem)}${c.origem==="app"&&c.recurso?" · "+esc(RECURSOS[c.recurso]||c.recurso):""}</span>`;
+const novosApp=()=>S.contatos.filter(c=>c.origem==="app"&&!c.visto);
+function counts(){const hoje=sod(now());
+  $("#cLeads").textContent=novosApp().length;$("#cLeads").hidden=!novosApp().length;
+  $("#cFunil").textContent=S.contatos.filter(c=>!["fechado","perdido"].includes(c.etapa)).length;
+  const h=S.agenda.filter(a=>sod(a.inicio)===hoje&&a.status!=="cancelado").length;$("#cHoje").textContent=h;$("#cHoje").hidden=!h;
+  const r=retornosList().filter(x=>x.urg).length;$("#cRet").textContent=r;$("#cRet").hidden=!r;
+  const cv=S.contatos.filter(c=>c.naoLidas||c.alerta).length;$("#cConv").textContent=cv;$("#cConv").hidden=!cv;$("#cConv").style.background=S.contatos.some(c=>c.alerta==="urgente")?"#e07a6a":"";
+  $("#cMuse").textContent=museOn()?"●":"off";$("#cMuse").style.color=museOn()?"#4fbf8b":"var(--mut)";$("#cMuse").style.background="transparent"}
+function fill(tpl,c,a){const tr=a?.trat&&a.trat!=="Avaliação"?a.trat:(c?.interesse||"seu tratamento");const pn=(c?.nome||"").split(" ")[0]||"tudo bem";
+  let dia="";if(a){const d=sod(a.inicio)-sod(now());dia=d===0?"hoje":d===1?"amanhã":"no dia "+dfmt(a.inicio,{weekday:"long",day:"2-digit",month:"2-digit"})}
+  return tpl.replace(/\{nome\}/g,pn).replace(/\{tratamento\}/g,tr).replace(/\{unidade\}/g,a?.unidade||c?.unidade||UNIDADES[0]).replace(/\{data\}/g,dia).replace(/\{hora\}/g,a?hfmt(a.inicio):"")}
+function wa(c,text){const d=digits(c?.tel);if(!d){toast("Cadastre o WhatsApp do paciente primeiro");openContato(c.id,"dados");return}
+  const n=d.startsWith("55")&&d.length>11?d:"55"+d;window.open(`https://wa.me/${n}${text?"?text="+encodeURIComponent(text):""}`,"_blank","noopener");
+  addHist(c,"wa",text?`Mensagem enviada: “${text.slice(0,70)}${text.length>70?"…":""}”`:"Conversa aberta no WhatsApp")}
+function addHist(c,tipo,txt){c.hist=c.hist||[];c.hist.push({t:now(),tipo,txt,by:S.me?.nome||"Equipe"});c.ultimoContato=now();DB.put("contatos",c)}
+function setEtapa(c,e,extra){if(c.etapa===e)return;const de=ETP[c.etapa]?.n;c.etapa=e;c.visto=true;if(extra)Object.assign(c,extra);
+  addHist(c,"etapa",`Etapa: ${de} → ${ETP[e].n}${e==="perdido"&&c.motivo?" · "+c.motivo:""}`);counts()}
+
+/* ───────── PAINEL ───────── */
+function rPainel(){
+  const T=now(),hoje=sod(T),m30=T-30*DAY;const C=S.contatos;
+  const leads30=C.filter(c=>c.criado>=m30);const fech30=C.filter(c=>c.trats?.some(t=>t.data>=m30));
+  const fat30=C.flatMap(c=>c.trats||[]).filter(t=>t.data>=m30).reduce((s,t)=>s+(+t.valor||0),0);
+  const prev=C.flatMap(c=>c.trats||[]).filter(t=>t.data>=T-60*DAY&&t.data<m30).reduce((s,t)=>s+(+t.valor||0),0);
+  const pipe=C.filter(c=>["conversa","agendado","compareceu"].includes(c.etapa)).reduce((s,c)=>s+(+c.valor||0),0);
+  const conv=leads30.length?Math.round(100*leads30.filter(c=>c.etapa==="fechado").length/leads30.length):0;
+  const ag=S.agenda.filter(a=>sod(a.inicio)===hoje&&a.status!=="cancelado").sort((a,b)=>a.inicio-b.inicio);
+  const na=novosApp();const ret=retornosList().filter(r=>r.urg).slice(0,5);
+  const parados=C.filter(c=>["novo","conversa"].includes(c.etapa)&&T-(c.ultimoContato||c.criado)>2*DAY).slice(0,5);
+  const pct=prev?Math.round(100*(fat30-prev)/prev):0;
+  const alertas=C.filter(c=>c.alerta).sort((a,b)=>(b.alerta==="urgente")-(a.alerta==="urgente"));
+  const convHoje=C.filter(c=>(c.ultimaMsg||0)>=hoje).length,museHoje=C.filter(c=>(c.ultimaMsg||0)>=hoje&&c.modo!=="humano").length;
+  $("#v-painel").innerHTML=`
+  <div class="grid kpis">
+    <div class="card kpi"><span>Leads em 30 dias</span><b data-n="${leads30.length}">0</b><em>${leads30.filter(c=>c.origem==="app").length} vieram do app</em></div>
+    <div class="card kpi"><span>Faturamento em 30 dias</span><b data-n="${fat30}" data-brl>R$ 0</b><em class="${pct>=0?"up":""}">${prev?(pct>=0?"▲ ":"▼ ")+Math.abs(pct)+"% vs. mês anterior":fech30.length+" procedimentos"}</em></div>
+    <div class="card kpi"><span>Em negociação</span><b data-n="${pipe}" data-brl>R$ 0</b><em>${C.filter(c=>["conversa","agendado","compareceu"].includes(c.etapa)).length} pacientes no funil</em></div>
+    <div class="card kpi"><span>Conversão (30 dias)</span><b data-n="${conv}" data-pct>0%</b><em>lead → fechou</em></div>
+  </div>
+  <div class="card" style="margin-top:14px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;background:linear-gradient(110deg,rgba(200,168,78,.1),rgba(255,255,255,.02) 60%)">
+    <div style="font-size:26px;color:var(--gold)">✦</div><div style="flex:1;min-width:200px"><h3 style="margin:0">Muse no WhatsApp ${museOn()?'<span class="pill" style="color:var(--ok);vertical-align:2px"><i></i>respondendo</span>':'<span class="pill" style="vertical-align:2px">desligada</span>'}</h3><div class="sub" style="margin:2px 0 0">${convHoje} conversas hoje · ${museHoje} com a Muse · ${alertas.length} esperando a recepção</div></div>
+    ${alertas.slice(0,3).map(c=>`<button class="btn btn-o btn-sm" data-cvgo="${c.id}">${esc((c.nome||"Lead").split(" ")[0])} ${alPill(c)}</button>`).join("")}
+    <button class="btn btn-g btn-sm" data-go="conversas">Ver conversas</button></div>
+  <div class="grid row2" style="margin-top:14px">
+    <div class="card"><h3>Agenda de hoje</h3><div class="sub">${dfmt(T,{weekday:"long",day:"2-digit",month:"long"})}</div>
+      <div class="list">${ag.length?ag.map(a=>{const c=byC(a.cid);return`<div class="li clickable" data-ag="${a.id}"><div style="width:52px;font-weight:700;font-size:15px;color:var(--gold3)">${hfmt(a.inicio)}</div><div class="t"><b>${esc(a.nome)}</b><small>${esc(a.trat)} · ${esc(a.unidade)}</small></div><span class="pill s-${a.status}"><i></i>${STATUS_AG[a.status]}</span>${c&&a.status==="agendado"?`<button class="btn btn-sm btn-wa" data-conf="${a.id}">Confirmar</button>`:""}</div>`}).join(""):`<div class="empty">Nenhum horário hoje.</div>`}</div></div>
+    <div class="card"><h3>Novos do app <span class="pill p-app" style="vertical-align:4px">${na.length}</span></h3><div class="sub">Responder em até 15 minutos aumenta muito o agendamento</div>
+      <div class="list">${na.slice(0,5).map(c=>`<div class="li clickable" data-c="${c.id}"><div class="av sm">${esc(ini(c.nome||"✦"))}</div><div class="t"><b>${esc(nomeDe(c))}</b><small>${esc(RECURSOS[c.recurso]||"App")}${c.det?" · "+esc(c.det):""}</small></div><small class="muted">${ago(c.criado)}</small></div>`).join("")||`<div class="empty">Tudo respondido ✦</div>`}</div>
+      ${na.length?`<button class="btn btn-o btn-sm" style="margin-top:10px" data-go="leads">Ver todos</button>`:""}</div>
+  </div>
+  <div class="grid row2" style="margin-top:14px">
+    <div class="card"><h3>Funil agora</h3><div class="sub">Quantos pacientes em cada etapa</div><div class="fun">${ETAPAS.map(e=>{const n=C.filter(c=>c.etapa===e.id).length;return`<div class="fun-row"><span>${e.n}</span><div class="fun-bar"><i style="width:0;background:linear-gradient(90deg,${e.c}aa,${e.c})" data-w="${Math.max(3,100*n/Math.max(1,C.length))}"></i></div><b>${n}</b></div>`}).join("")}</div></div>
+    <div class="card"><h3>Precisa de atenção</h3><div class="sub">Sem resposta há mais de 2 dias e retornos vencendo</div><div class="list">
+      ${parados.map(c=>`<div class="li clickable" data-c="${c.id}"><div class="av sm">${esc(ini(c.nome))}</div><div class="t"><b>${esc(nomeDe(c))}</b><small class="stale" style="color:var(--warn)">Parado ${ago(c.ultimoContato||c.criado)} · ${ETP[c.etapa].n}</small></div></div>`).join("")}
+      ${ret.map(r=>`<div class="li clickable" data-c="${r.c.id}"><div class="av sm">${esc(ini(r.c.nome))}</div><div class="t"><b>${esc(r.c.nome)}</b><small>${esc(r.txt)}</small></div></div>`).join("")||(!parados.length?`<div class="empty">Nada pendente.</div>`:"")}
+    </div></div>
+  </div>`;
+  countUp($("#v-painel"));
+}
+function countUp(root){$$("[data-n]",root).forEach(el=>{const n=+el.dataset.n,isB="brl"in el.dataset,isP="pct"in el.dataset,t0=performance.now();const f=t=>{const k=Math.min(1,(t-t0)/900),e=1-Math.pow(1-k,3),v=Math.round(n*e);el.textContent=isB?brl(v):isP?v+"%":v.toLocaleString("pt-BR");if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)});
+  requestAnimationFrame(()=>$$("[data-w]",root).forEach(i=>i.style.width=i.dataset.w+"%"))}
+
+/* ───────── FUNIL (kanban) ───────── */
+let FUN_F={origem:"",unidade:""};
+function rFunil(){
+  const L=S.contatos.filter(c=>(!FUN_F.origem||c.origem===FUN_F.origem)&&(!FUN_F.unidade||c.unidade===FUN_F.unidade));
+  $("#v-funil").innerHTML=`<div class="filters"><button class="chip ${!FUN_F.origem?"on":""}" data-fo="">Todas as origens</button>${Object.entries(ORIGENS).map(([k,v])=>`<button class="chip ${FUN_F.origem===k?"on":""}" data-fo="${k}">${v}</button>`).join("")}
+   <span style="width:12px"></span>${["",...UNIDADES].map(u=>`<button class="chip ${FUN_F.unidade===u?"on":""}" data-fu="${u}">${u||"Todas as unidades"}</button>`).join("")}</div>
+  <div class="kb">${ETAPAS.map(e=>{const items=L.filter(c=>c.etapa===e.id).sort((a,b)=>(b.upd||0)-(a.upd||0));const tot=items.reduce((s,c)=>s+(+c.valor||0),0);
+    return`<div class="col"><div class="col-h"><span class="dot" style="background:${e.c};box-shadow:0 0 10px ${e.c}"></span><b>${e.n}</b><small>${items.length}<br>${brl(tot)}</small></div>
+    <div class="col-b" data-drop="${e.id}">${items.map(dealHTML).join("")||`<div class="empty" style="padding:18px">Solte aqui</div>`}</div></div>`}).join("")}</div>`;
+  $$("[data-fo]").forEach(b=>b.onclick=()=>{FUN_F.origem=b.dataset.fo;rFunil()});$$("[data-fu]").forEach(b=>b.onclick=()=>{FUN_F.unidade=b.dataset.fu;rFunil()});
+  $$(".deal").forEach(d=>{d.ondragstart=e=>{e.dataTransfer.setData("text/plain",d.dataset.c);d.classList.add("drag")};d.ondragend=()=>d.classList.remove("drag")});
+  $$("[data-drop]").forEach(z=>{z.ondragover=e=>{e.preventDefault();z.classList.add("over")};z.ondragleave=()=>z.classList.remove("over");
+    z.ondrop=e=>{e.preventDefault();z.classList.remove("over");moveTo(byC(e.dataTransfer.getData("text/plain")),z.dataset.drop)}});
+}
+function dealHTML(c){const T=now();const st=["novo","conversa"].includes(c.etapa)&&T-(c.ultimoContato||c.criado)>2*DAY;const i=ETAPAS.findIndex(e=>e.id===c.etapa);
+  return`<div class="deal" draggable="true" data-c="${c.id}"><div class="n"><div class="av sm">${esc(ini(c.nome||"✦"))}</div>${esc(nomeDe(c))}</div>
+  <div class="tr">${esc(c.interesse||"—")}</div>${c.alerta?`<div style="margin:-2px 0 8px">${alPill(c)}</div>`:""}<div class="ft">${origPill(c)}<span class="${st?"stale":""}">${st?"⚠ ":""}${ago(c.ultimoContato||c.criado)}</span><span class="v">${c.valor?brl(c.valor):""}</span></div>
+  ${c.etapa==="perdido"&&c.motivo?`<div class="ft" style="margin-top:6px">Motivo: ${esc(c.motivo)}</div>`:""}
+  <div class="deal-mv">${i>0?`<button class="btn btn-o btn-sm" data-mv="-1">‹ Voltar</button>`:""}${i<4?`<button class="btn btn-o btn-sm" data-mv="1" style="margin-left:auto">Avançar ›</button>`:""}</div></div>`}
+function moveTo(c,e){if(!c||c.etapa===e)return;
+  if(e==="perdido")return modalPerdido(c);
+  if(e==="agendado"&&!S.agenda.some(a=>a.cid===c.id&&a.inicio>now()&&a.status!=="cancelado")){setEtapa(c,e);toast("Escolha o horário da avaliação");return modalAgenda({cid:c.id})}
+  if(e==="fechado"&&!(c.trats||[]).some(t=>t.data>now()-7*DAY)){setEtapa(c,e);render();return modalTrat(c)}
+  setEtapa(c,e);toast(`${nomeDe(c)} → ${ETP[e].n}`);render()}
+
+/* ───────── LEADS DO APP ───────── */
+function rLeads(){const L=S.contatos.filter(c=>c.origem==="app").sort((a,b)=>b.criado-a.criado);const na=L.filter(c=>!c.visto),vis=L.filter(c=>c.visto).slice(0,20);
+  const card=c=>`<div class="card" style="display:grid;gap:10px">
+    <div style="display:flex;gap:12px;align-items:center"><div class="av">${esc(ini(c.nome||"✦"))}</div><div style="flex:1;min-width:0"><b style="font-size:15px">${esc(nomeDe(c))}</b><div class="muted" style="font-size:12px">${ago(c.criado)} · ${dfmt(c.criado)} ${hfmt(c.criado)}</div></div>${c.codigo?`<span class="pill p-app" title="O paciente envia este código na mensagem do WhatsApp">Código ${esc(c.codigo)}</span>`:""}</div>
+    <div class="kv" style="margin:0"><div><small>Veio por</small>${esc(RECURSOS[c.recurso]||"App")}</div><div><small>Interesse</small>${esc(c.interesse||"—")}</div>${c.det?`<div style="grid-column:1/-1"><small>Detalhes</small>${esc(c.det)}</div>`:""}${c.lang&&c.lang!=="pt"?`<div><small>Idioma</small>${c.lang==="en"?"Inglês":"Espanhol"}</div>`:""}${c.indicadoPor?`<div><small>Indicação de</small>${esc(c.indicadoPor)}</div>`:""}</div>
+    <div class="actions" style="margin:0">${c.tel?`<button class="btn btn-wa btn-sm" data-wa1="${c.id}">Responder no WhatsApp</button>`:`<button class="btn btn-g btn-sm" data-tel="${c.id}">Achei no WhatsApp: cadastrar número</button>`}<button class="btn btn-o btn-sm" data-c="${c.id}">Abrir ficha</button>${!c.visto?`<button class="btn btn-o btn-sm" data-ok="${c.id}">Marcar como atendido</button>`:""}</div></div>`;
+  $("#v-leads").innerHTML=`<div class="lgpd" style="margin-bottom:14px">Como funciona: quando alguém toca em WhatsApp no app, o lead aparece aqui na hora, com o que a pessoa fez no app. A mensagem que chega no WhatsApp traz um <b style="color:var(--gold3)">código</b>; busque o código lá em cima para achar a ficha e cadastrar o número.</div>
+  <div class="eyebrow" style="margin-bottom:10px">Aguardando resposta · ${na.length}</div>
+  <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(320px,1fr))">${na.map(card).join("")||`<div class="card empty">Nenhum lead novo agora ✦</div>`}</div>
+  <div class="eyebrow" style="margin:26px 0 10px">Já atendidos (recentes)</div>
+  <div class="card" style="padding:6px 14px"><div class="list">${vis.map(c=>`<div class="li clickable" data-c="${c.id}"><div class="av sm">${esc(ini(c.nome))}</div><div class="t"><b>${esc(nomeDe(c))}</b><small>${esc(RECURSOS[c.recurso]||"App")}${c.det?" · "+esc(c.det):""}</small></div><span class="pill" style="color:${ETP[c.etapa].c}"><i></i>${ETP[c.etapa].n}</span></div>`).join("")||`<div class="empty">—</div>`}</div></div>`;
+  $$("[data-ok]").forEach(b=>b.onclick=e=>{e.stopPropagation();const c=byC(b.dataset.ok);c.visto=true;if(c.etapa==="novo")setEtapa(c,"conversa");else DB.put("contatos",c);render();toast("Lead atendido")});
+  $$("[data-tel]").forEach(b=>b.onclick=()=>openContato(b.dataset.tel,"dados"));
+  $$("[data-wa1]").forEach(b=>b.onclick=()=>{const c=byC(b.dataset.wa1);wa(c,fill(cfg("msgs").find(m=>m.id==="boasvindas")?.t||"",c));c.visto=true;if(c.etapa==="novo")setEtapa(c,"conversa");render()});
+}
+
+/* ───────── PACIENTES ───────── */
+let PAC_F={etapa:"",q:""};
+function rPacientes(){const q=PAC_F.q.toLowerCase();
+  const L=S.contatos.filter(c=>(!PAC_F.etapa||c.etapa===PAC_F.etapa)&&(!q||(nomeDe(c)+" "+c.tel+" "+(c.interesse||"")).toLowerCase().includes(q))).sort((a,b)=>(b.upd||0)-(a.upd||0));
+  $("#v-pacientes").innerHTML=`<div class="filters"><button class="chip ${!PAC_F.etapa?"on":""}" data-pe="">Todos · ${S.contatos.length}</button>${ETAPAS.map(e=>`<button class="chip ${PAC_F.etapa===e.id?"on":""}" data-pe="${e.id}">${e.n}</button>`).join("")}${S.contatos.some(c=>c.etapa==="historico")?`<button class="chip ${PAC_F.etapa==="historico"?"on":""}" data-pe="historico">Contatos antigos · ${S.contatos.filter(c=>c.etapa==="historico").length}</button>`:""}<span style="flex:1"></span>${isAdmin()?`<button class="btn btn-o btn-sm" id="csvBtn">Exportar planilha</button>`:""}</div>
+  <div class="card" style="padding:0;overflow:auto"><table class="tbl"><thead><tr><th>Paciente</th><th class="hide-m">WhatsApp</th><th>Interesse</th><th class="hide-m">Origem</th><th>Etapa</th><th class="hide-m">Unidade</th><th class="hide-m">Último contato</th></tr></thead><tbody>
+  ${L.map(c=>`<tr class="clk" data-c="${c.id}"><td><div class="nm"><div class="av sm">${esc(ini(c.nome||"✦"))}</div><b style="font-weight:500">${esc(nomeDe(c))}</b></div></td><td class="hide-m">${esc(telFmt(c.tel))||'<span class="muted">—</span>'}</td><td>${esc(c.interesse||"—")}</td><td class="hide-m">${origPill(c)}</td><td><span class="pill" style="color:${ETP[c.etapa].c}"><i></i>${ETP[c.etapa].n}</span></td><td class="hide-m">${esc(c.unidade||"")}</td><td class="hide-m muted">${ago(c.ultimoContato||c.criado)}</td></tr>`).join("")||`<tr><td colspan="7" class="empty">Nenhum paciente encontrado</td></tr>`}
+  </tbody></table></div>`;
+  $$("[data-pe]").forEach(b=>b.onclick=()=>{PAC_F.etapa=b.dataset.pe;rPacientes()});const cb=$("#csvBtn");if(cb)cb.onclick=exportCSV;
+}
+function exportCSV(){const H=["Nome","WhatsApp","E-mail","Nascimento","Unidade","Origem","Recurso do app","Interesse","Etapa","Valor","Criado em","Procedimentos"];
+  const rows=S.contatos.map(c=>[nomeDe(c),telFmt(c.tel),c.email,c.nasc,c.unidade,ORIGENS[c.origem],RECURSOS[c.recurso]||"",c.interesse,ETP[c.etapa].n,c.valor,dfmt(c.criado,{}),(c.trats||[]).map(t=>`${dfmt(t.data,{})} ${t.trat}`).join(" | ")]);
+  const csv="﻿"+[H,...rows].map(r=>r.map(v=>`"${String(v??"").replace(/"/g,'""')}"`).join(";")).join("\n");
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download=`pacientes-${new Date().toISOString().slice(0,10)}.csv`;a.click()}
+
+/* ───────── FICHA DO PACIENTE ───────── */
+let DR={id:null,tab:"resumo"};
+function openContato(id,tab){const c=byC(id);if(!c)return;DR={id,tab:tab||"resumo"};if(c.origem==="app"&&!c.visto){c.visto=true;DB.put("contatos",c);counts()}drawContato();$("#drawer").classList.add("on");$("#scrim").classList.add("on")}
+function closeDrawer(){$("#drawer").classList.remove("on");$("#scrim").classList.remove("on");DR.id=null;render()}
+function drawContato(){const c=byC(DR.id);if(!c)return closeDrawer();const i=ETAPAS.findIndex(e=>e.id===c.etapa);
+  const prox=S.agenda.filter(a=>a.cid===c.id&&a.inicio>now()&&a.status!=="cancelado").sort((a,b)=>a.inicio-b.inicio)[0];
+  const total=(c.trats||[]).reduce((s,t)=>s+(+t.valor||0),0);
+  const tabs={resumo:"Resumo",...(temConversa(c)?{conversa:"Conversa"}:{}),historico:"Histórico",trats:"Procedimentos",dados:"Dados"};
+  let body="";
+  if(DR.tab==="resumo")body=`
+    <div class="kv"><div><small>Etapa</small><span style="color:${ETP[c.etapa].c}">${ETP[c.etapa].n}</span></div><div><small>Origem</small>${esc(ORIGENS[c.origem])}${c.recurso?" · "+esc(RECURSOS[c.recurso]):""}</div>
+    <div><small>Interesse</small>${esc(c.interesse||"—")}</div><div><small>Valor estimado</small>${c.valor?brl(c.valor):"—"}</div>
+    <div><small>Próximo horário</small>${prox?`${dfmt(prox.inicio,{weekday:"short",day:"2-digit",month:"2-digit"})} · ${hfmt(prox.inicio)}`:"—"}</div><div><small>Já investiu</small>${brl(total)}</div>
+    ${c.alerta?`<div style="grid-column:1/-1"><small>Aviso da Muse</small>${alPill(c)} <a href="#" data-tab-go="conversa" style="color:var(--gold3);font-size:12.5px;margin-left:6px">ver conversa</a></div>`:""}${c.preferencia?`<div style="grid-column:1/-1"><small>Horário preferido (Muse)</small>${esc(c.preferencia)}</div>`:""}
+    ${c.det?`<div style="grid-column:1/-1"><small>O que fez no app</small>${esc(c.det)}</div>`:""}${c.indicadoPor?`<div style="grid-column:1/-1"><small>Indicado por</small>${esc(c.indicadoPor)}</div>`:""}</div>
+    <div class="eyebrow" style="margin-bottom:8px">Mover etapa</div>
+    <div class="filters">${ETAPAS.map(e=>`<button class="chip ${c.etapa===e.id?"on":""}" data-et="${e.id}">${e.n}</button>`).join("")}</div>
+    <div class="eyebrow" style="margin:6px 0 8px">Anotações</div>
+    <div class="form"><textarea id="dNota" placeholder="Ex.: prefere horários à tarde, tem medo de agulha, quer resultado natural…">${esc(c.notas||"")}</textarea></div>
+    <div style="display:flex;justify-content:flex-end;margin-top:8px"><button class="btn btn-o btn-sm" id="dNotaSave">Salvar anotação</button></div>`;
+  if(DR.tab==="conversa")body=`<div id="drChat"></div>`;
+  if(DR.tab==="historico")body=`<div class="form" style="margin-bottom:16px;grid-template-columns:1fr auto;display:grid"><input id="hTxt" placeholder="Registrar contato, ligação ou observação…"><button class="btn btn-g" id="hAdd">Adicionar</button></div>
+    <div class="tl">${[...(c.hist||[])].sort((a,b)=>b.t-a.t).map(h=>`<div class="ev ${h.tipo==="app"?"app":h.tipo==="wa"?"wa":h.tipo==="nota"?"note":""}">${esc(h.txt)}<small>${dfmt(h.t,{day:"2-digit",month:"2-digit",year:"2-digit"})} ${hfmt(h.t)} · ${esc(h.by||"")}</small></div>`).join("")}</div>`;
+  if(DR.tab==="trats")body=`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><span class="muted">${(c.trats||[]).length} procedimento(s) · ${brl(total)}</span><button class="btn btn-g btn-sm" id="tAdd">Registrar procedimento</button></div>
+    <div class="list">${[...(c.trats||[])].sort((a,b)=>b.data-a.data).map(t=>{const rd=cfg("retorno")[t.trat];const rt=rd?t.data+rd*DAY:null;return`<div class="li"><div class="t"><b>${esc(t.trat)}</b><small>${dfmt(t.data,{day:"2-digit",month:"2-digit",year:"numeric"})} · ${esc(t.unidade||"")}${t.obs?" · "+esc(t.obs):""}${rt?` · retorno ${rt<now()?"vencido em":"em"} ${dfmt(rt,{day:"2-digit",month:"2-digit",year:"2-digit"})}`:""}</small></div><b>${brl(t.valor)}</b><button class="icon" data-tdel="${t.id}" title="Remover"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 7h14M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></div>`}).join("")||`<div class="empty">Nenhum procedimento registrado.</div>`}</div>
+    <p class="note" style="margin-top:14px">Registro comercial (o quê, quando, valor). O prontuário clínico continua no sistema que a clínica já usa.</p>`;
+  if(DR.tab==="dados")body=`<div class="form">
+    <label>Nome completo<input id="fNome" value="${esc(c.nome)}"></label>
+    <div class="f2"><label>WhatsApp<input id="fTel" inputmode="tel" value="${esc(telFmt(c.tel))}" placeholder="(11) 90000-0000"></label><label>Nascimento<input id="fNasc" type="date" value="${esc(c.nasc||"")}"></label></div>
+    <label>E-mail<input id="fEmail" type="email" value="${esc(c.email||"")}"></label>
+    <div class="f2"><label>Unidade<select id="fUni">${UNIDADES.map(u=>`<option ${c.unidade===u?"selected":""}>${u}</option>`).join("")}</select></label><label>Origem<select id="fOrig">${Object.entries(ORIGENS).map(([k,v])=>`<option value="${k}" ${c.origem===k?"selected":""}>${v}</option>`).join("")}</select></label></div>
+    <div class="f2"><label>Interesse<select id="fInt">${TRATS.map(t=>`<option ${c.interesse===t?"selected":""}>${t}</option>`).join("")}</select></label><label>Valor estimado (R$)<input id="fVal" inputmode="numeric" value="${esc(c.valor||"")}"></label></div>
+    <label>Indicado por<input id="fInd" value="${esc(c.indicadoPor||"")}"></label>
+    <label style="display:flex;gap:10px;align-items:center;color:var(--txt)"><input type="checkbox" id="fLgpd" ${c.lgpd?"checked":""} style="width:18px;height:18px"> Autorizou contato pelo WhatsApp (LGPD)</label>
+    <label style="display:flex;gap:10px;align-items:center;color:var(--txt)"><input type="checkbox" id="fFoto" ${c.consentFoto?"checked":""} style="width:18px;height:18px"> Autorizou uso de fotos de antes e depois</label>
+    </div><div class="mfoot" style="justify-content:space-between">${isAdmin()?`<button class="btn btn-o btn-x btn-sm" id="fDel">Apagar contato</button>`:"<span></span>"}<button class="btn btn-g" id="fSave">Salvar dados</button></div>
+    <p class="note" style="margin-top:14px">${isAdmin()?"Se o paciente pedir para apagar os dados (LGPD), use “Apagar contato”: remove a ficha, a conversa, o histórico e os horários.":"Pedido de apagar os dados (LGPD): avise o administrador, que pode apagar a ficha."}</p>`;
+  $("#drawer").innerHTML=`<div class="dr-h"><div class="av lg">${esc(ini(c.nome||"✦"))}</div><div style="min-width:0"><h2>${esc(nomeDe(c))}</h2><div class="muted" style="font-size:12.5px;margin-top:6px">${esc(telFmt(c.tel))||"Sem WhatsApp"} · desde ${dfmt(c.criado,{day:"2-digit",month:"short",year:"numeric"})}</div></div><button class="icon x" id="drX" aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="dr-b"><div class="actions"><button class="btn btn-wa btn-sm" id="dWa"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 00-8.6 15.1L2 22l5-1.3A10 10 0 1012 2zm5.3 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .1-3.3-.8-2.8-1.1-4.5-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .5l-.3.5-.4.4c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1.1c.2-.3.4-.2.6-.1l2 1c.3.1.5.2.5.3.1.2.1.7-.2 1.3z"/></svg>WhatsApp</button><button class="btn btn-o btn-sm" id="dTpl">Mensagem pronta</button><button class="btn btn-o btn-sm" id="dAg">Agendar</button><button class="btn btn-o btn-sm" id="dTr">Registrar procedimento</button></div>
+  <div class="tabs">${Object.entries(tabs).map(([k,v])=>`<button class="${DR.tab===k?"on":""}" data-tab="${k}">${v}</button>`).join("")}</div>${body}</div>`;
+  if(DR.tab==="conversa"){drawChat();loadConv(c.id).then(()=>{if(DR.tab==="conversa")drawChat()})}
+  $("#drX").onclick=closeDrawer;$$("[data-tab]").forEach(b=>b.onclick=()=>{DR.tab=b.dataset.tab;drawContato()});$$("[data-tab-go]").forEach(b=>b.onclick=e=>{e.preventDefault();DR.tab=b.dataset.tabGo;drawContato()});
+  $("#dWa").onclick=()=>{wa(c);if(c.etapa==="novo")setEtapa(c,"conversa");drawContato()};$("#dTpl").onclick=()=>modalTpl(c);$("#dAg").onclick=()=>modalAgenda({cid:c.id});$("#dTr").onclick=()=>modalTrat(c);
+  $$("[data-et]").forEach(b=>b.onclick=()=>{moveTo(c,b.dataset.et);drawContato()});
+  const ns=$("#dNotaSave");if(ns)ns.onclick=()=>{c.notas=$("#dNota").value;DB.put("contatos",c);toast("Anotação salva")};
+  const ha=$("#hAdd");if(ha){const f=()=>{const v=$("#hTxt").value.trim();if(!v)return;addHist(c,"nota",v);drawContato()};ha.onclick=f;$("#hTxt").onkeydown=e=>{if(e.key==="Enter")f()}}
+  const ta=$("#tAdd");if(ta)ta.onclick=()=>modalTrat(c);
+  $$("[data-tdel]").forEach(b=>b.onclick=()=>{if(!confirm("Remover este procedimento?"))return;c.trats=c.trats.filter(t=>t.id!==b.dataset.tdel);DB.put("contatos",c);drawContato()});
+  const fs=$("#fSave");if(fs)fs.onclick=()=>{Object.assign(c,{nome:$("#fNome").value.trim(),tel:digits($("#fTel").value),nasc:$("#fNasc").value,email:$("#fEmail").value.trim(),unidade:$("#fUni").value,origem:$("#fOrig").value,interesse:$("#fInt").value,valor:+digits($("#fVal").value)||0,indicadoPor:$("#fInd").value.trim(),lgpd:$("#fLgpd").checked,consentFoto:$("#fFoto").checked});
+    addHist(c,"nota","Dados atualizados");toast("Dados salvos");DR.tab="resumo";drawContato()};
+  const fd=$("#fDel");if(fd)fd.onclick=()=>{if(!confirm(`Apagar ${nomeDe(c)} e todo o histórico? Não dá para desfazer.`))return;S.agenda.filter(a=>a.cid===c.id).forEach(a=>DB.del("agenda",a.id));DB.del("contatos",c.id);toast("Contato apagado");closeDrawer()};
+}
+
+/* ───────── MODAIS ───────── */
+function modal(html,onOpen){$("#mbox").innerHTML=html;$("#modal").classList.add("on");$$("[data-close]",$("#mbox")).forEach(b=>b.onclick=closeModal);onOpen&&onOpen();setTimeout(()=>$("#mbox input:not([type=checkbox]),#mbox select")?.focus(),60)}
+function closeModal(){$("#modal").classList.remove("on")}
+function modalNovo(){modal(`<h3>Novo contato</h3><div class="form">
+  <label>Nome<input id="nNome" placeholder="Nome do paciente"></label><div class="f2"><label>WhatsApp<input id="nTel" inputmode="tel" placeholder="(11) 90000-0000"></label><label>Unidade<select id="nUni">${UNIDADES.map(u=>`<option>${u}</option>`).join("")}</select></label></div>
+  <div class="f2"><label>Origem<select id="nOrig">${Object.entries(ORIGENS).filter(([k])=>k!=="app").map(([k,v])=>`<option value="${k}">${v}</option>`).join("")}</select></label><label>Interesse<select id="nInt">${TRATS.map(t=>`<option>${t}</option>`).join("")}</select></label></div>
+  <label>Indicado por (opcional)<input id="nInd"></label>
+  <label style="display:flex;gap:10px;align-items:center;color:var(--txt)"><input type="checkbox" id="nLgpd" checked style="width:18px;height:18px"> Paciente autorizou contato pelo WhatsApp</label></div>
+  <div class="mfoot"><button class="btn btn-o" data-close>Cancelar</button><button class="btn btn-g" id="nGo">Criar</button></div>`,()=>{
+  $("#nGo").onclick=()=>{const nome=$("#nNome").value.trim();if(!nome)return toast("Digite o nome");const o=$("#nOrig").value;
+    const c={id:"c"+uid(),nome,tel:digits($("#nTel").value),unidade:$("#nUni").value,origem:o,interesse:$("#nInt").value,etapa:"novo",valor:0,criado:now(),visto:true,lgpd:$("#nLgpd").checked,indicadoPor:$("#nInd").value.trim(),hist:[{t:now(),tipo:"criado",txt:`Lead criado · origem ${ORIGENS[o]}`,by:S.me?.nome||"Equipe"}],trats:[]};
+    DB.put("contatos",c);closeModal();toast("Contato criado");render();openContato(c.id)}})}
+function modalPerdido(c){modal(`<h3>Por que perdemos?</h3><p class="muted" style="margin:-8px 0 14px">Saber o motivo ajuda a melhorar as vendas.</p><div class="filters">${MOTIVOS.map(m=>`<button class="chip" data-mt="${m}">${m}</button>`).join("")}</div><div class="mfoot"><button class="btn btn-o" data-close>Cancelar</button></div>`,()=>{
+  $$("[data-mt]").forEach(b=>b.onclick=()=>{setEtapa(c,"perdido",{motivo:b.dataset.mt});closeModal();render();if(DR.id)drawContato();toast("Marcado como perdido")})})}
+function modalTrat(c){const hoje=new Date().toISOString().slice(0,10);modal(`<h3>Registrar procedimento</h3><div class="form">
+  <label>Paciente<input value="${esc(nomeDe(c))}" disabled></label><div class="f2"><label>Procedimento<select id="tTr">${TRATS.filter(t=>t!=="Avaliação").map(t=>`<option ${c.interesse===t?"selected":""}>${t}</option>`).join("")}</select></label><label>Data<input id="tDt" type="date" value="${hoje}"></label></div>
+  <div class="f2"><label>Valor (R$)<input id="tVal" inputmode="numeric" value="${esc(c.valor||"")}"></label><label>Unidade<select id="tUni">${UNIDADES.map(u=>`<option ${c.unidade===u?"selected":""}>${u}</option>`).join("")}</select></label></div>
+  <label>Observação<input id="tObs" placeholder="Ex.: 1 ml, retorno em 15 dias"></label></div>
+  <div class="mfoot"><button class="btn btn-o" data-close>Cancelar</button><button class="btn btn-g" id="tGo">Registrar</button></div>`,()=>{
+  $("#tGo").onclick=()=>{const t={id:uid(),trat:$("#tTr").value,data:new Date($("#tDt").value+"T12:00").getTime(),valor:+digits($("#tVal").value)||0,unidade:$("#tUni").value,obs:$("#tObs").value.trim()};
+    c.trats=c.trats||[];c.trats.push(t);c.ultimo=Math.max(c.ultimo||0,t.data);if(c.etapa!=="fechado"){c.etapa="fechado"}c.visto=true;
+    addHist(c,"trat",`Procedimento realizado: ${t.trat} · ${brl(t.valor)}`);closeModal();toast("Procedimento registrado ✦");render();if(DR.id){DR.tab="trats";drawContato()}}})}
+function modalTpl(c,a){const M=cfg("msgs");modal(`<h3>Mensagem pronta</h3><div class="grid" style="gap:10px">${M.map(m=>`<div class="tpl clickable" data-tp="${m.id}"><b>${esc(m.n)}</b><p>${esc(fill(m.t,c,a))}</p></div>`).join("")}</div><div class="mfoot"><button class="btn btn-o" data-close>Fechar</button></div>`,()=>{
+  $$("[data-tp]").forEach(b=>b.onclick=()=>{const m=M.find(x=>x.id===b.dataset.tp);closeModal();wa(c,fill(m.t,c,a));if(c.etapa==="novo")setEtapa(c,"conversa");if(DR.id)drawContato()})})}
+function modalAgenda(o){const a=o.id?S.agenda.find(x=>x.id===o.id):null;const c=byC(a?.cid||o.cid);
+  const base=new Date(a?.inicio||o.inicio||Math.ceil(now()/36e5)*36e5+DAY);if(!a&&!o.inicio){if(base.getDay()===0)base.setDate(base.getDate()+1);const hr=base.getHours();if(hr<9||hr>18)base.setHours(10,0,0,0)}const d=base.toISOString().slice(0,10);
+  const tz=new Date(base.getTime()-base.getTimezoneOffset()*6e4).toISOString();const dd=tz.slice(0,10),hh=tz.slice(11,16);
+  const pac=S.contatos.filter(x=>x.nome&&x.etapa!=="perdido").sort((x,y)=>x.nome.localeCompare(y.nome));
+  modal(`<h3>${a?"Horário":"Novo horário"}</h3><div class="form">
+   <label>Paciente${c?`<input value="${esc(nomeDe(c))}" disabled>`:`<select id="aC"><option value="">Escolha…</option>${pac.map(x=>`<option value="${x.id}">${esc(x.nome)}</option>`).join("")}</select>`}</label>
+   <div class="f2"><label>Data<input id="aD" type="date" value="${dd}"></label><label>Hora<input id="aH" type="time" step="900" value="${hh}"></label></div>
+   <div class="f2"><label>Procedimento<select id="aT">${TRATS.map(t=>`<option ${(a?.trat||"Avaliação")===t?"selected":""}>${t}</option>`).join("")}</select></label><label>Duração<select id="aDur">${[30,45,60,90,120].map(m=>`<option value="${m}" ${(a?.dur||60)===m?"selected":""}>${m} min</option>`).join("")}</select></label></div>
+   <div class="f2"><label>Unidade<select id="aU">${UNIDADES.map(u=>`<option ${(a?.unidade||o.unidade||c?.unidade)===u?"selected":""}>${u}</option>`).join("")}</select></label>${a?`<label>Status<select id="aS">${Object.entries(STATUS_AG).map(([k,v])=>`<option value="${k}" ${a.status===k?"selected":""}>${v}</option>`).join("")}</select></label>`:"<span></span>"}</div>
+   <label>Observação<input id="aO" value="${esc(a?.obs||o.obs||"")}"></label></div>
+   <div class="mfoot" style="justify-content:space-between">${a?`<span style="display:flex;gap:8px"><button class="btn btn-o btn-x btn-sm" id="aDel">Excluir</button>${c?`<button class="btn btn-wa btn-sm" id="aWa">Confirmar no WhatsApp</button>`:""}</span>`:"<span></span>"}<span style="display:flex;gap:8px"><button class="btn btn-o" data-close>Cancelar</button><button class="btn btn-g" id="aGo">Salvar</button></span></div>`,()=>{
+   $("#aGo").onclick=()=>{const cc=c||byC($("#aC").value);if(!cc)return toast("Escolha o paciente");const t0=new Date($("#aD").value+"T"+$("#aH").value).getTime();if(isNaN(t0))return toast("Data inválida");
+     const U=$("#aU").value,dur=+$("#aDur").value;const clash=S.agenda.find(x=>x.id!==a?.id&&x.unidade===U&&x.status!=="cancelado"&&t0<x.inicio+x.dur*6e4&&x.inicio<t0+dur*6e4);
+     if(clash&&!confirm(`Já existe ${clash.nome} às ${hfmt(clash.inicio)} nessa unidade. Marcar mesmo assim?`))return;
+     const it=a||{id:"a"+uid(),cid:cc.id,status:"agendado"};const old=a?.status;Object.assign(it,{nome:cc.nome,inicio:t0,dur,trat:$("#aT").value,unidade:U,obs:$("#aO").value.trim()});if(a)it.status=$("#aS").value;
+     DB.put("agenda",it);
+     if(!a){addHist(cc,"agenda",`${it.trat} marcada para ${dfmt(t0)} às ${hfmt(t0)} · ${U}`);if(["novo","conversa"].includes(cc.etapa))setEtapa(cc,"agendado")}
+     else if(old!==it.status){addHist(cc,"agenda",`${it.trat} de ${dfmt(t0)}: ${STATUS_AG[it.status]}`);if(it.status==="compareceu"&&["novo","conversa","agendado"].includes(cc.etapa))setEtapa(cc,"compareceu")}
+     closeModal();toast("Agenda atualizada");render();if(DR.id)drawContato()};
+   const dl=$("#aDel");if(dl)dl.onclick=()=>{if(!confirm("Excluir este horário?"))return;DB.del("agenda",a.id);closeModal();render()};
+   const aw=$("#aWa");if(aw)aw.onclick=()=>{closeModal();confirmar(a)}})}
+function confirmar(a){const c=byC(a.cid);if(!c)return;wa(c,fill(cfg("msgs").find(m=>m.id==="confirmar").t,c,a))}
+
+/* ───────── AGENDA (semana) ───────── */
+let AG={seg:null,uni:UNIDADES[0]};
+function rAgenda(){if(!AG.seg){const t=now();AG.seg=sod(t)-((new Date(t).getDay()+6)%7)*DAY}
+  const days=[...Array(6)].map((_,i)=>AG.seg+i*DAY);const H0=8,H1=20;const hoje=sod(now());
+  const its=S.agenda.filter(a=>a.unidade===AG.uni&&a.inicio>=AG.seg&&a.inicio<AG.seg+6*DAY);
+  let g=`<div></div>`+days.map(d=>`<div class="hd ${d===hoje?"today":""}">${dfmt(d,{weekday:"short"}).replace(".","")}<b>${new Date(d).getDate()}</b></div>`).join("");
+  for(let h=H0;h<H1;h++){g+=`<div class="tm">${String(h).padStart(2,"0")}:00</div>`;g+=days.map(d=>{const t0=d+h*36e5;const inside=its.filter(a=>a.inicio>=t0&&a.inicio<t0+36e5);
+    return`<div class="sl" data-slot="${t0}">${inside.map(a=>{const top=2+(new Date(a.inicio).getMinutes()/60)*52;const hgt=Math.max(24,a.dur/60*52-4);return`<div class="ap s-${a.status}" data-ag="${a.id}" style="top:${top}px;height:${hgt}px"><b>${esc(a.nome)}</b><small>${hfmt(a.inicio)} · ${esc(a.trat)}</small></div>`}).join("")}</div>`}).join("")}
+  const tot=its.filter(a=>a.status!=="cancelado").length,falt=its.filter(a=>a.status==="faltou").length;
+  $("#v-agenda").innerHTML=`<div class="ag-h"><button class="icon" id="agP">‹</button><h3>${dfmt(AG.seg,{day:"2-digit",month:"short"})} – ${dfmt(AG.seg+5*DAY,{day:"2-digit",month:"short",year:"numeric"})}</h3><button class="icon" id="agN">›</button><button class="btn btn-o btn-sm" id="agH">Hoje</button>
+   <span style="flex:1"></span>${UNIDADES.map(u=>`<button class="chip ${AG.uni===u?"on":""}" data-au="${u}">${u}</button>`).join("")}<span class="muted" style="font-size:12px">${tot} horários${falt?` · ${falt} falta${falt>1?"s":""}`:""}</span></div>
+   <div class="ag">${g}</div><p class="note" style="margin-top:10px">Toque num espaço vazio para marcar. Cores: <span class="s-agendado">agendado</span> · <span class="s-confirmado">confirmado</span> · <span class="s-compareceu">compareceu</span> · <span class="s-faltou">faltou</span>.</p>`;
+  $("#agP").onclick=()=>{AG.seg-=7*DAY;rAgenda()};$("#agN").onclick=()=>{AG.seg+=7*DAY;rAgenda()};$("#agH").onclick=()=>{AG.seg=null;rAgenda()};
+  $$("[data-au]").forEach(b=>b.onclick=()=>{AG.uni=b.dataset.au;rAgenda()});
+  $$("[data-slot]").forEach(s=>s.onclick=e=>{if(e.target.closest(".ap"))return;modalAgenda({inicio:+s.dataset.slot,unidade:AG.uni})});
+}
+
+/* ───────── RETORNOS ───────── */
+function retornosList(){const T=now(),out=[];const RD=cfg("retorno");const mes=new Date().getMonth(),dia=new Date().getDate();
+  for(const c of S.contatos){if(!c.nome)continue;const futuro=S.agenda.some(a=>a.cid===c.id&&a.inicio>T&&a.status!=="cancelado");
+    const last={};(c.trats||[]).forEach(t=>{if(!last[t.trat]||t.data>last[t.trat].data)last[t.trat]=t});
+    for(const t of Object.values(last)){const d=RD[t.trat];if(!d)continue;const due=t.data+d*DAY;const dif=Math.round((due-T)/DAY);
+      if(dif<=21&&dif>=-90&&!futuro)out.push({c,tipo:"retorno",ord:dif,urg:dif<=7,tpl:"retorno",trat:t.trat,txt:`Retorno de ${t.trat} ${dif<0?`venceu há ${-dif} dias`:dif===0?"vence hoje":`em ${dif} dias`}`})}
+    if(c.nasc){const n=new Date(c.nasc+"T12:00");if(n.getMonth()===mes){const dd=n.getDate()-dia;if(dd>=-3&&dd<=7)out.push({c,tipo:"aniversario",ord:dd,urg:dd===0,tpl:"aniversario",txt:dd===0?"Faz aniversário hoje 🎉":dd>0?`Aniversário dia ${n.getDate()}`:`Fez aniversário dia ${n.getDate()}`})}}
+    const lastT=Math.max(c.ultimo||0,...(c.trats||[]).map(t=>t.data));if(c.etapa==="fechado"&&lastT&&T-lastT>150*DAY&&!futuro)out.push({c,tipo:"inativo",ord:50,urg:false,tpl:"reativar",txt:`Sem vir há ${Math.round((T-lastT)/DAY/30)} meses`});
+  }
+  const am=sod(T)+DAY;S.agenda.filter(a=>sod(a.inicio)===am&&a.status==="agendado").forEach(a=>{const c=byC(a.cid);if(c)out.push({c,a,tipo:"confirmar",ord:-100,urg:true,tpl:"confirmar",txt:`Confirmar ${a.trat.toLowerCase()} amanhã às ${hfmt(a.inicio)}`})});
+  S.agenda.filter(a=>a.status==="faltou"&&T-a.inicio<14*DAY).forEach(a=>{const c=byC(a.cid);if(c&&!S.agenda.some(x=>x.cid===c.id&&x.inicio>T))out.push({c,a,tipo:"faltou",ord:-50,urg:true,tpl:"faltou",txt:`Faltou em ${dfmt(a.inicio)} — remarcar`})});
+  return out.sort((a,b)=>a.ord-b.ord)}
+function rRetornos(){const L=retornosList();const G=[["confirmar","Confirmar consultas de amanhã"],["faltou","Faltaram — remarcar"],["retorno","Retornos de procedimento"],["aniversario","Aniversariantes"],["inativo","Pacientes para reativar"]];
+  $("#v-retornos").innerHTML=G.map(([k,t])=>{const it=L.filter(x=>x.tipo===k);if(!it.length)return"";return`<div class="eyebrow" style="margin:6px 0 10px">${t} · ${it.length}</div><div class="card" style="padding:6px 14px;margin-bottom:20px"><div class="list">${it.map((r,i)=>`<div class="li"><div class="av sm">${esc(ini(r.c.nome))}</div><div class="t clickable" data-c="${r.c.id}"><b>${esc(r.c.nome)}</b><small style="${r.urg?"color:var(--warn)":""}">${esc(r.txt)}</small></div><button class="btn btn-wa btn-sm" data-rw="${k}:${i}">Enviar mensagem</button></div>`).join("")}</div></div>`}).join("")||`<div class="card empty">Nenhum retorno pendente ✦</div>`;
+  $$("[data-rw]").forEach(b=>b.onclick=()=>{const[k,i]=b.dataset.rw.split(":");const r=L.filter(x=>x.tipo===k)[+i];const m=cfg("msgs").find(x=>x.id===r.tpl);wa(r.c,fill(m.t,r.c,r.a||(r.trat?{trat:r.trat}:null)));b.textContent="Enviada ✓";b.disabled=true});}
+/* ───────── MENSAGENS ───────── */
+function rMsgs(){const M=cfg("msgs");const ex={nome:"Ana Paula",interesse:"Protocolo de Lábios",unidade:"Vila Formosa"};const exA={trat:"Avaliação",inicio:sod(now())+DAY+15*36e5,unidade:"Vila Formosa"};
+  $("#v-mensagens").innerHTML=`<p class="muted" style="margin-bottom:14px">Use <b style="color:var(--gold3)">{nome}</b>, <b style="color:var(--gold3)">{tratamento}</b>, <b style="color:var(--gold3)">{unidade}</b>, <b style="color:var(--gold3)">{data}</b> e <b style="color:var(--gold3)">{hora}</b>: o CRM troca pelos dados do paciente.</p>
+  <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(340px,1fr))">${M.map((m,i)=>`<div class="card"><div class="form"><label>Nome<input data-mn="${i}" value="${esc(m.n)}"></label><label>Texto<textarea data-mt="${i}">${esc(m.t)}</textarea></label></div><p class="note" style="margin-top:8px">Exemplo: ${esc(fill(m.t,ex,["confirmar","lembrete"].includes(m.id)?exA:null))}</p></div>`).join("")}</div>
+  <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px"><button class="btn btn-o" id="mRes">Restaurar textos originais</button><button class="btn btn-g" id="mSave">Salvar mensagens</button></div>`;
+  $("#mSave").onclick=()=>{const N=M.map((m,i)=>({...m,n:$(`[data-mn="${i}"]`).value,t:$(`[data-mt="${i}"]`).value}));DB.putCfg({msgs:N});toast("Mensagens salvas");rMsgs()};
+  $("#mRes").onclick=()=>{if(confirm("Voltar aos textos originais?")){DB.putCfg({msgs:MSG_PADRAO});rMsgs()}}}
+
+/* ───────── RELATÓRIOS ───────── */
+let REL=90;
+function rRel(){const T=now(),de=T-REL*DAY;const C=S.contatos.filter(c=>c.criado>=de);const TR=S.contatos.flatMap(c=>(c.trats||[]).map(t=>({...t,c}))).filter(t=>t.data>=de);
+  const fat=TR.reduce((s,t)=>s+(+t.valor||0),0);const pac=new Set(TR.map(t=>t.c.id)).size;const tk=pac?fat/pac:0;
+  const ag=S.agenda.filter(a=>a.inicio>=de&&a.inicio<T&&a.status!=="cancelado");const comp=ag.length?Math.round(100*ag.filter(a=>a.status==="compareceu").length/ag.length):0;
+  const conv=C.length?Math.round(100*C.filter(c=>c.etapa==="fechado").length/C.length):0;
+  const grp=(arr,key,val=()=>1)=>{const m={};arr.forEach(x=>{const k=key(x);if(k)m[k]=(m[k]||0)+val(x)});return Object.entries(m).sort((a,b)=>b[1]-a[1])};
+  const bars=(rows,fmtv=v=>v,color)=>{const mx=Math.max(1,...rows.map(r=>r[1]));return`<div class="hbars">${rows.slice(0,8).map(([k,v])=>`<div class="hb"><span>${esc(k)}</span><b>${fmtv(v)}</b><i style="--w:${100*v/mx}%;${color?`--c:${color}`:""}"></i></div>`).join("")||`<div class="empty">Sem dados no período</div>`}</div>`};
+  const porOrigem=grp(C,c=>ORIGENS[c.origem]);const vendOrigem=grp(TR,t=>ORIGENS[t.c.origem],t=>+t.valor||0);
+  const appRec=grp(C.filter(c=>c.origem==="app"),c=>RECURSOS[c.recurso]||"App");
+  const appFech=C.filter(c=>c.origem==="app");const appConv=appFech.length?Math.round(100*appFech.filter(c=>c.etapa==="fechado").length/appFech.length):0;
+  const porTrat=grp(TR,t=>t.trat,t=>+t.valor||0);const porUni=grp(TR,t=>t.unidade,t=>+t.valor||0);const perd=grp(S.contatos.filter(c=>c.etapa==="perdido"&&c.criado>=de),c=>c.motivo||"Sem motivo");
+  const meses=[...Array(6)].map((_,i)=>{const d=new Date();d.setDate(1);d.setHours(0,0,0,0);d.setMonth(d.getMonth()-5+i);const e=new Date(d);e.setMonth(e.getMonth()+1);
+    return{n:d.toLocaleDateString("pt-BR",{month:"short"}).replace(".",""),v:S.contatos.flatMap(c=>c.trats||[]).filter(t=>t.data>=d.getTime()&&t.data<e.getTime()).reduce((s,t)=>s+(+t.valor||0),0)}});const mx=Math.max(1,...meses.map(m=>m.v));
+  $("#v-relatorios").innerHTML=`<div class="filters">${[30,90,180,365].map(d=>`<button class="chip ${REL===d?"on":""}" data-rp="${d}">${d===365?"12 meses":d+" dias"}</button>`).join("")}</div>
+  <div class="grid kpis"><div class="card kpi"><span>Faturamento</span><b data-n="${Math.round(fat)}" data-brl>0</b><em>${TR.length} procedimentos</em></div><div class="card kpi"><span>Ticket médio por paciente</span><b data-n="${Math.round(tk)}" data-brl>0</b><em>${pac} pacientes atendidos</em></div><div class="card kpi"><span>Conversão de leads</span><b data-n="${conv}" data-pct>0</b><em>${C.length} leads no período</em></div><div class="card kpi"><span>Comparecimento</span><b data-n="${comp}" data-pct>0</b><em>${ag.length} horários passados</em></div></div>
+  <div class="card" style="margin-top:14px"><h3>Faturamento por mês</h3><div class="sub">Últimos 6 meses</div><div style="display:flex;align-items:flex-end;gap:14px;height:190px;padding-top:10px">${meses.map(m=>`<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;height:100%;justify-content:flex-end"><small style="font-size:11px;color:var(--mut)">${m.v?brl(m.v).replace(/\s/g," "):""}</small><div style="width:100%;max-width:64px;height:${Math.max(2,100*m.v/mx)}%;border-radius:10px 10px 4px 4px;background:linear-gradient(180deg,var(--gold3),var(--gold2) 60%,#8a6f2b)"></div><span style="font-size:12px;text-transform:capitalize">${m.n}</span></div>`).join("")}</div></div>
+  <div class="grid row3" style="margin-top:14px">
+    <div class="card"><h3>Leads por origem</h3><div class="sub">De onde as pessoas chegam</div>${bars(porOrigem)}</div>
+    <div class="card"><h3>Vendas por origem</h3><div class="sub">Quanto cada canal trouxe em R$</div>${bars(vendOrigem,brl,"#4fbf8b")}</div>
+    <div class="card"><h3>O app vende?</h3><div class="sub">${appFech.length} leads do app · ${appConv}% fecharam</div>${bars(appRec,v=>v,"#f5e6b8")}</div>
+    <div class="card"><h3>Mais vendidos</h3><div class="sub">Procedimentos em R$</div>${bars(porTrat,brl)}</div>
+    <div class="card"><h3>Por unidade</h3><div class="sub">Vila Formosa × Vila Diva</div>${bars(porUni,brl,"#7aa8e0")}</div>
+    <div class="card"><h3>Por que perdemos</h3><div class="sub">Motivos marcados no funil</div>${bars(perd,v=>v,"#e07a6a")}</div>
+  </div>`;
+  $$("[data-rp]").forEach(b=>b.onclick=()=>{REL=+b.dataset.rp;rRel()});countUp($("#v-relatorios"));
+}
+
+/* ───────── CONFIGURAÇÕES ───────── */
+function rConfig(){const RD=cfg("retorno");const admin=MODE==="demo"||S.me?.papel==="admin";
+  $("#v-config").innerHTML=`<div class="grid row2">
+  <div class="card"><h3>Conexão</h3><div class="sub">${MODE==="demo"?"Modo demonstração: os dados ficam só neste navegador.":"Ligado ao servidor da clínica: todos da equipe veem os mesmos dados."}</div>
+    ${MODE==="demo"?`<p class="note" style="margin-bottom:12px">Para usar de verdade, publique o servidor (LEIA-ME) e entre com o usuário da clínica. Os leads do app passam a cair aqui sozinhos.</p><div class="actions"><button class="btn btn-g btn-sm" id="cfServer">Entrar no servidor</button><button class="btn btn-o btn-sm" id="cfReset">Recriar dados de exemplo</button></div>`:`<p class="muted" style="font-size:12.5px;margin-bottom:12px">Servidor: ${esc(SESS.api)}<br>Usuário: ${esc(S.me?.nome)} (${S.me?.papel==="admin"?"administrador":"equipe"})</p>`}
+    <div class="actions" style="margin-top:6px">${isAdmin()?`<button class="btn btn-o btn-sm" id="cfBackup">Baixar cópia de segurança</button>`:""}<button class="btn btn-o btn-sm" id="cfOut">Sair</button></div></div>
+  <div class="card"><h3>Equipe</h3><div class="sub">Quem pode entrar no CRM</div>
+    ${MODE==="server"?`<div class="list">${S.users.map(u=>`<div class="li"><div class="av sm">${esc(ini(u.nome))}</div><div class="t"><b>${esc(u.nome)}</b><small>${esc(u.email)} · ${u.papel==="admin"?"administrador":"equipe"}</small></div>${admin&&u.email!==S.me?.email?`<button class="btn btn-o btn-x btn-sm" data-udel="${esc(u.email)}">Remover</button>`:""}</div>`).join("")}</div>
+    ${admin?`<div class="form" style="margin-top:12px"><div class="f2"><input id="uNome" placeholder="Nome"><input id="uEmail" placeholder="E-mail"></div><div class="f2"><input id="uPass" type="password" placeholder="Senha (8+, letras e números)"><select id="uPapel"><option value="equipe">Equipe (recepção)</option><option value="admin">Administrador</option></select></div><button class="btn btn-g btn-sm" id="uAdd" style="justify-self:end">Adicionar pessoa</button></div>`:""}`
+    :`<p class="note">No servidor, cada pessoa da equipe tem o seu login. A recepção vê funil, agenda e pacientes; o administrador também gerencia a equipe.</p>`}</div>
+  </div>
+  ${MODE==="server"?`<div class="grid row2" style="margin-top:14px"><div class="card"><h3>Minha senha</h3><div class="sub">Use pelo menos 8 caracteres, com letras e números</div>
+    <div class="form"><input id="pwA" type="password" placeholder="Senha atual" autocomplete="current-password"><div class="f2"><input id="pwN" type="password" placeholder="Nova senha" autocomplete="new-password"><input id="pwN2" type="password" placeholder="Repita a nova senha" autocomplete="new-password"></div></div>
+    <div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn btn-g btn-sm" id="pwGo">Trocar senha</button></div></div>
+    <div class="card"><h3>Segurança</h3><div class="sub">Como os dados dos pacientes ficam protegidos</div><div class="rules">
+    <div>Cada pessoa da equipe tem o próprio login. Remover alguém corta o acesso na hora</div><div>Senhas guardadas cifradas: nem o administrador consegue vê-las</div>
+    <div>Depois de ${BLOQUEIO_MIN} minutos sem uso, o CRM bloqueia e pede a senha de novo</div><div>Muitas senhas erradas seguidas bloqueiam novas tentativas por 15 minutos</div>
+    <div>Só o administrador apaga fichas e exporta os dados</div><div>Os dados ficam no servidor, não no computador: nenhuma ficha de paciente fica salva no PC</div></div></div></div>`:""}
+  <div class="card" style="margin-top:14px"><h3>Prazos de retorno</h3><div class="sub">Quantos dias depois do procedimento o CRM avisa para chamar o paciente · <b style="color:var(--warn)">confirmar com o Dr. Malcolm</b></div>
+    <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px">${TRATS.filter(t=>t!=="Avaliação").map(t=>`<label class="form" style="display:grid;grid-template-columns:1fr 78px;align-items:center;gap:8px;font-size:12.5px;color:var(--txt)">${esc(t)}<input data-rd="${esc(t)}" inputmode="numeric" value="${RD[t]||""}" placeholder="—" style="height:36px;text-align:center"></label>`).join("")}</div>
+    <div style="display:flex;justify-content:flex-end;margin-top:14px"><button class="btn btn-g btn-sm" id="rdSave">Salvar prazos</button></div></div>`;
+  const on=(id,f)=>{const e=$("#"+id);if(e)e.onclick=f};
+  on("cfServer",()=>sair());
+  on("cfReset",()=>{if(confirm("Apagar os dados de exemplo e criar outros?")){LS.del("crm_demo_v2");location.reload()}});
+  on("cfOut",()=>sair());
+  on("cfBackup",()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({contatos:S.contatos,agenda:S.agenda,cfg:S.cfg},null,1)],{type:"application/json"}));a.download=`crm-backup-${new Date().toISOString().slice(0,10)}.json`;a.click()});
+  on("pwGo",async()=>{const a=$("#pwA").value,n=$("#pwN").value;if(n!==$("#pwN2").value)return toast("As duas senhas novas não são iguais");
+    try{await api("/crm/senha",{atual:a,nova:n});toast("Senha trocada");$("#pwA").value=$("#pwN").value=$("#pwN2").value=""}catch(e){toast(e.message)}});
+  on("rdSave",()=>{const R={};$$("[data-rd]").forEach(i=>{const v=+digits(i.value);if(v)R[i.dataset.rd]=v});DB.putCfg({retorno:R});toast("Prazos salvos")});
+  on("uAdd",async()=>{try{await api("/crm/usuarios",{nome:$("#uNome").value.trim(),email:$("#uEmail").value.trim(),senha:$("#uPass").value,papel:$("#uPapel").value});const d=await api("/crm/dados");S.users=d.users;toast("Pessoa adicionada");rConfig()}catch(e){toast(e.message)}});
+  $$("[data-udel]").forEach(b=>b.onclick=async()=>{if(!confirm("Remover acesso de "+b.dataset.udel+"?"))return;try{await api("/crm/usuarios",{email:b.dataset.udel,remover:true});S.users=S.users.filter(u=>u.email!==b.dataset.udel);rConfig()}catch(e){toast(e.message)}});
+}
+
+/* ───────── MUSE · CONVERSAS DO WHATSAPP ───────── */
+const CONV={};let CV={id:null,f:"todas"};
+const museOn=()=>(S.cfg.muse||{}).ligada!==false;
+const temConversa=c=>!!(c.ultimaMsg||(S.msgs&&S.msgs[c.id]?.length));
+const ALERTA={urgente:"⚠ Urgente",agendar:"Quer agendar",humano:"Pediu atendimento"};
+const alPill=c=>c.alerta?`<span class="al al-${esc(c.alerta)}">${ALERTA[c.alerta]||esc(c.alerta)}</span>`:"";
+const precisa=c=>!!c.alerta||(c.modo==="humano"&&c.prevDe==="paciente");
+function getMsgs(cid){return MODE==="demo"?(S.msgs[cid]||[]):(CONV[cid]||[])}
+async function loadConv(cid){const c=byC(cid);if(MODE==="server"){try{const d=await api("/crm/conversa?cid="+encodeURIComponent(cid));CONV[cid]=d.msgs}catch(e){toast(e.message)}}
+  if(c&&c.naoLidas){c.naoLidas=0;if(MODE==="demo")DB.saveDemo();counts()}}
+function pushMsg(cid,m){if(MODE==="demo"){(S.msgs[cid]=S.msgs[cid]||[]).push(m);}else (CONV[cid]=CONV[cid]||[]).push(m)}
+function resumo(c,m){c.ultimaMsg=m.t;c.prev=m.txt.slice(0,140);c.prevDe=m.de;if(m.de==="paciente")c.ultimaIn=m.t}
+async function sendMsg(c,txt){txt=txt.trim();if(!txt)return;
+  if(MODE==="server"){try{const d=await api("/crm/enviar",{cid:c.id,texto:txt});pushMsg(c.id,d.msg);Object.assign(c,d.contato)}catch(e){return toast(e.message)}}
+  else{const m={id:uid(),cid:c.id,t:now(),de:"equipe",txt,by:S.me?.nome||"Recepção"};pushMsg(c.id,m);resumo(c,m);if(c.modo!=="humano")c.hist.push({t:now(),tipo:"wa",txt:"Recepção assumiu a conversa · Muse pausada",by:S.me?.nome||"Recepção"});c.modo="humano";c.alerta="";DB.put("contatos",c)}
+  drawChat();counts()}
+async function setModo(c,modo){
+  if(MODE==="server"){try{const d=await api("/crm/modo",{cid:c.id,modo});Object.assign(c,d.contato)}catch(e){return toast(e.message)}}
+  else{c.modo=modo;if(modo==="muse")c.alerta="";c.hist.push({t:now(),tipo:"wa",txt:modo==="muse"?"Conversa devolvida para a Muse":"Recepção assumiu a conversa · Muse pausada",by:S.me?.nome||"Recepção"});DB.put("contatos",c)}
+  toast(modo==="muse"?"A Muse volta a responder esta conversa":"Você assumiu: a Muse não responde mais aqui");drawChat();counts()}
+
+/* respostas de demonstração (no servidor quem responde é a IA de verdade) */
+function demoMuse(txt,c){const t=txt.toLowerCase();const pn=(c?.nome||"").split(" ")[0];const oi=pn?pn+", ":"";
+  if(/d[oó]i|roxo|arroxead|inchad|febre|vermelh|falta de ar|vis[aã]o|al[eé]rgi|pus/.test(t))return{resposta:`${oi}sinto muito! Por favor, procure atendimento agora mesmo. Se for grave, ligue 192 ou vá ao pronto-socorro. Já avisei a equipe do Dr. Malcolm para falar com você imediatamente.`,urgente:true,passar_humano:true,motivo:"Relatou sintoma depois de procedimento"};
+  if(/marcar|agendar|agenda|hor[aá]rio|vaga|consulta|avalia/.test(t)){const un=/diva/.test(t)?"Vila Diva":/formosa/.test(t)?"Vila Formosa":"";const pref=((t.match(/(segunda|ter[cç]a|quarta|quinta|sexta|s[aá]bado)(-feira)?( de manh[ãa]| [àa] tarde| de tarde| [àa] noite)?/)||[])[0]||"");
+    return{resposta:`Perfeito${pn?", "+pn:""}! ${un?`Anotei a unidade ${un}${pref?` e ${pref}`:""}.`:"Qual unidade fica melhor: Vila Formosa ou Vila Diva?"} A equipe vai confirmar o horário com você em instantes 💛`,quer_agendar:true,unidade:un,preferencia_horario:pref,motivo:"Quer agendar avaliação"}}
+  if(/pre[cç]o|valor|quanto custa|custa/.test(t))return{resposta:`O valor é definido na avaliação, porque o Dr. Malcolm planeja a quantidade e a técnica para cada pessoa. Quer que eu veja um horário de avaliação para você?`};
+  if(/l[aá]bio/.test(t))return{resposta:`O Protocolo de Lábios usa ácido hialurônico para dar contorno, hidratação e volume na medida certa. Leva cerca de 40 minutos, com inchaço nos primeiros 2 a 3 dias, e dura em média de 6 a 12 meses. Quer agendar uma avaliação?`,interesse:"Protocolo de Lábios"};
+  if(/botox|toxina|ruga/.test(t))return{resposta:`A toxina botulínica suaviza as rugas de expressão mantendo a sua expressão natural. O efeito começa entre 3 e 7 dias e dura em média de 4 a 6 meses. Posso te ajudar a marcar uma avaliação?`,interesse:"Toxina Botulínica"};
+  if(/endere[cç]o|onde fica|unidade|local/.test(t))return{resposta:`Temos duas unidades em São Paulo:\n• Vila Formosa: Av. Regente Feijó, 944\n• Vila Diva: Av. Sapopemba, 4255, sala 04\nQual fica melhor para você?`};
+  if(/atendente|pessoa|humano|falar com algu/.test(t))return{resposta:`Claro! Já chamei alguém da equipe para falar com você 😊`,passar_humano:true,motivo:"Pediu para falar com uma pessoa"};
+  return{resposta:`Oi${pn?", "+pn:""}! Eu sou a Muse, assistente do Dr. Malcolm ✨ Posso tirar dúvidas sobre os tratamentos ou ver um horário de avaliação. Em que posso te ajudar?`}}
+function aplicaDemo(c,r){const m={id:uid(),cid:c.id,t:now(),de:"muse",txt:r.resposta};pushMsg(c.id,m);resumo(c,m);
+  const notes=[];if(r.interesse&&c.interesse!==r.interesse){c.interesse=r.interesse;notes.push("interesse: "+r.interesse)}if(r.unidade&&c.unidade!==r.unidade){c.unidade=r.unidade;notes.push("unidade: "+r.unidade)}if(r.preferencia_horario){c.preferencia=r.preferencia_horario;notes.push("prefere: "+r.preferencia_horario)}
+  if(notes.length)c.hist.push({t:now(),tipo:"muse",txt:"Muse anotou "+notes.join(" · "),by:"Muse"});
+  if(c.etapa==="novo")c.etapa="conversa";
+  if(r.urgente){c.alerta="urgente";c.modo="humano";c.hist.push({t:now(),tipo:"muse",txt:"⚠ URGENTE: "+r.motivo,by:"Muse"});ping()}
+  else if(r.quer_agendar||r.passar_humano){c.alerta=r.quer_agendar?"agendar":"humano";c.modo="humano";c.hist.push({t:now(),tipo:"muse",txt:(r.quer_agendar?"Quer agendar":"Pediu atendimento")+" · Muse passou para a recepção",by:"Muse"});ping()}
+  DB.put("contatos",c)}
+function demoPaciente(c,txt){const m={id:uid(),cid:c.id,t:now(),de:"paciente",txt};pushMsg(c.id,m);resumo(c,m);if(CV.id!==c.id)c.naoLidas=(c.naoLidas||0)+1;DB.put("contatos",c);drawChat();counts();
+  if(!museOn()||c.modo==="humano")return;setTimeout(()=>{CV.typing=c.id;drawChat()},500);
+  setTimeout(()=>{CV.typing=null;aplicaDemo(c,demoMuse(txt,c));drawChat();counts();if(VIEW==="conversas")rConvList()},2100)}
+
+function rConversas(){const el=$("#v-conversas");
+  if(!$(".cv",el))el.innerHTML=`<div class="cv" id="cv"><div class="cv-l"><div class="filters" id="cvF"></div><div class="cv-items" id="cvItems"></div></div><div class="cv-r" id="cvR"></div></div>`;
+  rConvList();drawChat()}
+function rConvList(){const box=$("#cvItems");if(!box)return;const all=S.contatos.filter(temConversa);
+  const F={todas:["Todas",()=>true],precisa:["Precisam de você",precisa],muse:["Muse atendendo",c=>c.modo!=="humano"]};
+  $("#cvF").innerHTML=Object.entries(F).map(([k,[n,f]])=>`<button class="chip ${CV.f===k?"on":""}" data-cvf="${k}">${n} · ${all.filter(f).length}</button>`).join("");
+  $$("[data-cvf]").forEach(b=>b.onclick=()=>{CV.f=b.dataset.cvf;rConvList()});
+  const L=all.filter(F[CV.f][1]).sort((a,b)=>(b.alerta==="urgente")-(a.alerta==="urgente")||(b.ultimaMsg||0)-(a.ultimaMsg||0));
+  box.innerHTML=L.map(c=>`<div class="cvi ${CV.id===c.id?"on":""}" data-cv="${c.id}"><div class="av sm">${esc(ini(c.nome||"✦"))}</div><div class="t"><b><span>${esc(nomeDe(c))}</span>${alPill(c)}</b><p>${c.prevDe==="muse"?"<em>✦ Muse:</em> ":c.prevDe==="equipe"?"<em>Você:</em> ":""}${esc(c.prev||"")}</p></div><div class="rt">${c.ultimaMsg?(sod(c.ultimaMsg)===sod(now())?hfmt(c.ultimaMsg):dfmt(c.ultimaMsg)):""}${c.naoLidas?`<span class="unr">${c.naoLidas}</span>`:`<span class="md ${c.modo!=="humano"?"muse":""}">${c.modo!=="humano"?"✦ Muse":"Recepção"}</span>`}</div></div>`).join("")||`<div class="empty">Nenhuma conversa aqui.</div>`;
+  $$("[data-cv]",box).forEach(d=>d.onclick=()=>openChat(d.dataset.cv))}
+async function openChat(id){CV.id=id;$("#cv")?.classList.add("open");drawChat();await loadConv(id);drawChat();rConvList()}
+function chatHTML(c,compact){const M=getMsgs(c.id);let last=0,b="";
+  for(const m of M){if(sod(m.t)!==last){last=sod(m.t);const d=sod(now())-last;b+=`<div class="dsep">${d===0?"Hoje":d===DAY?"Ontem":dfmt(m.t,{day:"2-digit",month:"long"})}</div>`}
+    b+=`<div class="bub ${m.de}">${m.de==="muse"?'<span class="who">✦ MUSE</span>':m.de==="equipe"?`<span class="who">${esc(m.by||"Equipe")}</span>`:""}${esc(m.txt)}<small>${hfmt(m.t)}</small></div>`}
+  if(CV.typing===c.id)b+=`<div class="typing">✦ Muse está escrevendo…</div>`;
+  const ban=c.alerta==="urgente"?`<div class="ch-ban urgente"><b>⚠ Possível intercorrência.</b> A Muse orientou procurar atendimento. Ligue para o paciente agora.${c.tel?`<a class="btn btn-sm" style="background:#e07a6a;color:#fff;text-decoration:none" href="tel:+55${digits(c.tel)}">Ligar</a>`:""}<button class="btn btn-o btn-sm" data-ok-al>Resolvido</button></div>`
+    :c.alerta==="agendar"?`<div class="ch-ban agendar"><b>Quer agendar.</b> ${c.preferencia?"Prefere "+esc(c.preferencia)+". ":""}${c.unidade?"Unidade "+esc(c.unidade)+".":""}<button class="btn btn-g btn-sm" data-ag-al>Marcar horário</button></div>`
+    :c.alerta==="humano"?`<div class="ch-ban humano"><b>Pediu atendimento da equipe.</b> A Muse está pausada nesta conversa.</div>`:"";
+  const fora=MODE==="server"&&c.ultimaIn&&now()-c.ultimaIn>24*36e5;
+  return`${ban}${(c.interesse||c.preferencia)&&!compact?`<div class="ch-note">${c.interesse?`<span class="pill p-app"><i></i>${esc(c.interesse)}</span>`:""}${c.unidade?`<span class="pill">${esc(c.unidade)}</span>`:""}${c.preferencia?`<span class="pill">Prefere ${esc(c.preferencia)}</span>`:""}</div>`:""}
+  <div class="ch-b" id="chB" style="${compact?"max-height:420px;border:1px solid var(--line);border-radius:14px":""}">${b||`<div class="ch-empty">Ainda sem mensagens.</div>`}</div>
+  <div class="ch-f"><textarea id="chT" rows="1" placeholder="${c.modo==="humano"?"Responder como recepção…":"Escrever assume a conversa (a Muse pausa)…"}"></textarea><button class="btn btn-g" id="chS">Enviar</button>
+  ${MODE==="demo"?`<div class="note">Demonstração: <a href="#" id="chSim" style="color:var(--gold3)">simular mensagem do paciente</a> para ver a Muse responder.</div>`:fora?`<div class="note" style="color:var(--warn)">Passaram 24 h desde a última mensagem do paciente: pela regra do WhatsApp, responda pelo celular da clínica.</div>`:!S.whatsapp?`<div class="note" style="color:var(--warn)">O WhatsApp oficial ainda não foi ligado no servidor.</div>`:""}</div>`}
+function drawChat(){const r=$("#cvR");const c=CV.id&&byC(CV.id);
+  if(r){if(!c){r.innerHTML=`<div class="ch-empty"><div><div style="font-size:34px;color:var(--gold)">✦</div><p style="margin-top:8px">Escolha uma conversa.<br>A Muse responde sozinha e chama você quando precisa.</p></div></div>`}
+    else{r.innerHTML=`<div class="ch-h"><button class="icon mnav" id="chBack" aria-label="Voltar">‹</button><div class="av sm">${esc(ini(c.nome||"✦"))}</div><div class="t"><b>${esc(nomeDe(c))}</b><small>${esc(telFmt(c.tel))} · ${ETP[c.etapa].n}</small></div>
+      <button class="btn btn-o btn-sm" data-c="${c.id}">Abrir ficha</button>${c.modo==="humano"?`<button class="btn btn-g btn-sm" id="chModo" data-m="muse">✦ Devolver para a Muse</button>`:`<button class="btn btn-o btn-sm" id="chModo" data-m="humano">Assumir conversa</button>`}</div>${chatHTML(c)}`;
+      const bk=$("#chBack");if(bk)bk.onclick=()=>{CV.id=null;$("#cv").classList.remove("open");rConvList();drawChat()};
+      $("#chModo").onclick=e=>setModo(c,e.currentTarget.dataset.m)}}
+  const fr=$("#drChat");if(fr&&DR.id){const cc=byC(DR.id);fr.innerHTML=chatHTML(cc,true);bindChat(cc,fr)}
+  if(r&&c)bindChat(c,r)}
+function bindChat(c,root){const b=$("#chB",root);if(b)b.scrollTop=b.scrollHeight;const t=$("#chT",root);if(!t)return;
+  const go=()=>{const v=t.value;t.value="";sendMsg(c,v)};$("#chS",root).onclick=go;t.onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();go()}};
+  t.oninput=()=>{t.style.height="auto";t.style.height=Math.min(140,t.scrollHeight)+"px"};
+  const sim=$("#chSim",root);if(sim)sim.onclick=e=>{e.preventDefault();const EX=["Quanto tempo dura o botox?","Quanto custa o preenchimento labial?","Quero marcar sábado de manhã na Vila Diva","Meu lábio ficou roxo e está doendo","Quero falar com uma pessoa"];
+    modal(`<h3>Simular mensagem do paciente</h3><p class="muted" style="margin:-8px 0 12px">Só na demonstração: veja como a Muse reage.</p><div class="filters" style="flex-wrap:wrap;margin:0 0 12px;padding:0">${EX.map((x,i)=>`<button class="chip" data-ex="${i}">${esc(x)}</button>`).join("")}</div><div class="form"><input id="simT" placeholder="Ou escreva uma mensagem…"></div><div class="mfoot"><button class="btn btn-o" data-close>Cancelar</button><button class="btn btn-g" id="simGo">Enviar</button></div>`,()=>{
+      const go=v=>{v=(v||"").trim();if(!v)return;closeModal();demoPaciente(c,v)};$$("[data-ex]").forEach(b=>b.onclick=()=>go(EX[+b.dataset.ex]));$("#simGo").onclick=()=>go($("#simT").value);$("#simT").onkeydown=e=>{if(e.key==="Enter")go($("#simT").value)}})};
+  const okA=$("[data-ok-al]",root);if(okA)okA.onclick=()=>{c.alerta="";c.hist.push({t:now(),tipo:"nota",txt:"Alerta resolvido",by:S.me?.nome||"Equipe"});DB.put("contatos",c);drawChat();counts();rConvList()};
+  const agA=$("[data-ag-al]",root);if(agA)agA.onclick=()=>{c.alerta="";DB.put("contatos",c);modalAgenda({cid:c.id,obs:c.preferencia?"Prefere "+c.preferencia:""})}}
+
+/* ───────── HISTÓRICO DO WHATSAPP (importação da coexistência) ───────── */
+function histCard(){const st=S.importacao;const dt=t=>dfmt(t,{day:"2-digit",month:"2-digit",year:"numeric"})+" às "+hfmt(t);
+  let corpo;
+  if(st&&st.erro)corpo=`<p class="note" style="color:var(--warn);font-size:13px">${st.erro==="recusado"?"O compartilhamento do histórico foi desligado no WhatsApp Business do celular, então as conversas antigas não vieram. Para tentar de novo, o número precisa ser ligado outra vez pelo parceiro, aceitando compartilhar o histórico.":"A Meta avisou um erro ao mandar o histórico: "+esc(st.erroMsg||"")}</p>`;
+  else if(st){const pct=Math.min(100,st.fim?100:Math.round((st.progresso||0)*.9+(st.naFila?0:10)));
+    corpo=`<div style="display:flex;align-items:center;gap:12px;margin:4px 0 12px"><div class="fun-bar" style="flex:1;height:12px"><i style="width:${pct}%"></i></div><b style="min-width:44px;text-align:right">${pct}%</b></div>
+    <div class="mini"><div><b>${(st.conversas||0).toLocaleString("pt-BR")}</b><span>conversas</span></div><div><b>${(st.mensagens||0).toLocaleString("pt-BR")}</b><span>mensagens</span></div><div><b>${(st.novos||0).toLocaleString("pt-BR")}</b><span>contatos antigos novos</span></div><div><b>${(st.nomes||0).toLocaleString("pt-BR")}</b><span>nomes da agenda</span></div></div>
+    <p class="note" style="margin-top:10px">${st.fim?`Concluído em ${dt(st.fim)}. As conversas estão em Conversas e na ficha de cada paciente; quem não era paciente ficou como “Contato antigo”, fora do funil.`:`Importando… começou em ${dt(st.inicio)}${st.naFila?` · ${st.naFila} parte${st.naFila>1?"s":""} na fila`:""}. Continua sozinho a cada minuto, mesmo com o CRM fechado.`}${st.demo?" (exemplo de demonstração)":""}</p>
+    ${MODE==="server"&&st.naFila&&isAdmin()?`<button class="btn btn-o btn-sm" id="hiGo" style="margin-top:8px">Importar mais agora</button>`:""}`}
+  else corpo=`<p class="note" style="font-size:13px;margin-bottom:10px">Quando o número da clínica for ligado à API, o WhatsApp manda <b style="color:var(--gold3)">uma única vez</b> as conversas dos últimos 6 meses e os nomes salvos no celular. O CRM importa tudo sozinho: cada conversa vai para a ficha do paciente.</p>
+    <div class="rules"><div>Deixe o servidor publicado e pronto <b>antes</b> de ligar o número</div><div>No celular, aceite compartilhar o histórico quando o WhatsApp perguntar</div><div>Pelo parceiro (360dialog): salve o webhook em até 24 horas depois de ligar o número</div><div>Fotos e áudios antigos aparecem como “[mídia]”; grupos não vêm</div></div>
+    ${MODE==="demo"?`<button class="btn btn-o btn-sm" id="hiDemo" style="margin-top:12px">Ver como fica (exemplo)</button>`:""}`;
+  return`<div class="card" id="histBox" style="margin-top:14px"><h3>Histórico do WhatsApp</h3><div class="sub">Conversas antigas importadas para o CRM</div>${corpo}</div>`}
+function bindHist(){const hi=$("#hiGo");if(hi)hi.onclick=async()=>{hi.disabled=true;hi.textContent="Importando…";try{const d=await api("/crm/importar",{});S.importacao=d.importacao;await DB.poll()}catch(e){toast(e.message)}const hb=$("#histBox");if(hb){hb.outerHTML=histCard();bindHist()}};
+  const hd=$("#hiDemo");if(hd)hd.onclick=demoImport}
+function demoImport(){const old=[["Luciana Prado","Protocolo de Lábios",[[150,"paciente","Oi! Quanto tempo dura o preenchimento labial?"],[150,"equipe","Oi Luciana! Em média de 6 a 12 meses. Quer agendar uma avaliação?"],[149,"paciente","Vou ver minha agenda e te aviso 😊"]]],
+  ["Simone Araújo","Toxina Botulínica",[[95,"paciente","Bom dia, vocês atendem sábado?"],[95,"equipe","Bom dia, Simone! Atendemos sim, nas duas unidades."],[94,"paciente","[mídia]"]]],
+  ["Carlos Mendonça","Harmonização Facial",[[40,"paciente","Queria saber sobre harmonização masculina"],[40,"equipe","Oi Carlos! O Dr. Malcolm atende homens e mulheres, sempre buscando um resultado natural."]]]];
+  let n=0;const upd=()=>{const hb=$("#histBox");if(hb&&VIEW==="muse"){hb.outerHTML=histCard();bindHist()}};S.importacao={inicio:now(),conversas:0,mensagens:0,novos:0,nomes:212,progresso:0,naFila:3,demo:true};DB.saveDemo();upd();
+  const passo=()=>{if(n>=old.length){S.importacao={...S.importacao,progresso:100,naFila:0,fim:now()};DB.saveDemo();counts();upd();toast("Histórico importado (exemplo)");return}
+    const[nome,int,ms]=old[n++];const id="h"+uid();const tel="11 9"+String(70000000+n*1234567).slice(0,8);
+    const c={id,nome,tel:digits(tel),wa:"55"+digits(tel),origem:"whatsapp",interesse:int,etapa:"historico",valor:0,criado:now()-ms[0][0]*DAY,visto:true,lgpd:true,trats:[],modo:"muse",histImportado:true,
+      hist:[{t:now(),tipo:"wa",txt:"Histórico do WhatsApp importado (últimos 6 meses)",by:"WhatsApp"}]};
+    S.msgs[id]=ms.map(([d,de,txt],i)=>({id:id+"m"+i,cid:id,t:now()-d*DAY+i*6e4,de,txt,by:de==="equipe"?"WhatsApp da clínica":undefined,hist:true}));
+    const L=S.msgs[id][S.msgs[id].length-1];Object.assign(c,{ultimaMsg:L.t,prev:L.txt,prevDe:L.de,ultimaIn:Math.max(...S.msgs[id].filter(m=>m.de==="paciente").map(m=>m.t))});
+    S.contatos.push(c);Object.assign(S.importacao,{conversas:n,mensagens:S.importacao.mensagens+ms.length,novos:n,progresso:Math.round(n/old.length*100),naFila:old.length-n});DB.saveDemo();upd();setTimeout(passo,900)};
+  setTimeout(passo,700)}
+
+/* ───────── MUSE (ajustes) ───────── */
+let MT=[];
+function rMuse(){const m=S.cfg.muse||{};const hoje=sod(now());const C=S.contatos;
+  const conv=C.filter(c=>(c.ultimaMsg||0)>=hoje).length;const pass=C.flatMap(c=>c.hist||[]).filter(h=>h.t>=hoje&&/passou para a recepção/.test(h.txt)).length;
+  const urg=C.filter(c=>c.alerta==="urgente").length;const novos=C.filter(c=>c.origem==="whatsapp"&&c.criado>=hoje).length;
+  const st=MODE==="demo"?"Demonstração: as respostas são exemplos. No servidor quem responde é a IA, com o conhecimento da clínica.":S.whatsapp?"● Ligada ao WhatsApp oficial da clínica":"Falta ligar o WhatsApp oficial no servidor (veja o LEIA-ME).";
+  $("#v-muse").innerHTML=`<div class="grid row2">
+  <div class="card"><div style="display:flex;align-items:center;gap:14px"><div style="flex:1"><h3>Muse no WhatsApp</h3><div class="sub" style="margin:0">${esc(st)}</div></div><div class="sw ${museOn()?"on":""}" id="mSw" role="switch" aria-checked="${museOn()}"></div></div>
+    <p class="note" style="margin:12px 0">${museOn()?"A Muse responde sozinha, anota tudo na ficha e chama a recepção quando a pessoa quer agendar, pede alguém ou relata um problema.":"Desligada: as mensagens continuam chegando nas Conversas, mas ninguém responde automaticamente."}</p>
+    <div class="mini"><div><b>${conv}</b><span>conversas hoje</span></div><div><b>${novos}</b><span>contatos novos</span></div><div><b>${pass}</b><span>passadas para a recepção</span></div><div><b style="${urg?"color:#ff9d8f":""}">${urg}</b><span>urgentes abertas</span></div></div></div>
+  <div class="card"><h3>Teste a Muse</h3><div class="sub">Escreva como se fosse um paciente${MODE==="demo"?" (respostas de exemplo)":""}</div>
+    <div class="ch-b" id="mtB" style="height:220px;border:1px solid var(--line);border-radius:14px;margin-bottom:10px">${MT.map(x=>`<div class="bub ${x.de}">${x.de==="muse"?'<span class="who">✦ MUSE</span>':""}${esc(x.txt)}${x.flags?`<small style="text-align:left;color:var(--warn)">${esc(x.flags)}</small>`:""}</div>`).join("")||`<div class="ch-empty" style="font-size:12.5px">Ex.: “Quanto custa o botox?” · “Quero marcar sábado” · “Meu lábio ficou roxo”</div>`}</div>
+    <div class="ch-f" style="padding:0;border:0"><textarea id="mtT" rows="1" placeholder="Mensagem de teste…"></textarea><button class="btn btn-g" id="mtS">Enviar</button></div>
+    <div style="display:flex;justify-content:flex-end;margin-top:8px"><button class="btn btn-o btn-sm" id="mtC">Limpar teste</button></div></div></div>
+  ${histCard()}
+  <div class="grid row2" style="margin-top:14px">
+  <div class="card"><h3>Informações extras para a Muse</h3><div class="sub">O que ela ainda não sabe: horário de funcionamento, valores que podem ser informados, estacionamento, formas de pagamento, promoções</div>
+    <div class="form"><textarea id="mEx" style="height:180px" placeholder="Ex.:\nHorário: segunda a sexta, 9h às 19h; sábado, 9h às 14h.\nEstacionamento conveniado na unidade Vila Formosa.\nParcelamos em até 10x no cartão.">${esc(m.extras||"")}</textarea></div>
+    <p class="note" style="margin-top:8px">A Muse só fala de preço se estiver escrito aqui. Revisar com o Dr. Malcolm.</p>
+    <div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn btn-g btn-sm" id="mExS">Salvar informações</button></div></div>
+  <div class="card"><h3>Regras que a Muse sempre segue</h3><div class="sub">Já vêm no servidor e não podem ser desligadas pela conversa</div><div class="rules">
+    <div>Não dá diagnóstico, não diz se a pessoa “precisa” de algo e não promete resultado</div>
+    <div>Não confirma horário sozinha: anota a preferência e chama a recepção</div>
+    <div>Relato de problema depois de procedimento: orienta procurar atendimento e abre alerta urgente</div>
+    <div>Menor de 18, reclamação ou pedido para falar com alguém: passa para a recepção</div>
+    <div>Responde só com o que está nos tratamentos do app e nas informações extras</div>
+    <div>Não pede exames, documentos nem fotos íntimas</div>
+    <div>Se a recepção responder (pelo CRM ou pelo celular), a Muse para naquela conversa</div></div>
+    <p class="note" style="margin-top:12px">Ela já conhece os 20 tratamentos do app (como funciona, sessão, resultado, duração, cuidados e perguntas frequentes) e as duas unidades.</p></div></div>`;
+  bindHist();
+  $("#mSw").onclick=()=>{DB.putCfg({muse:{...m,ligada:!museOn()}});counts();rMuse();toast(museOn()?"Muse ligada":"Muse desligada")};
+  $("#mExS").onclick=()=>{DB.putCfg({muse:{...m,ligada:museOn(),extras:$("#mEx").value}});toast("Informações salvas")};
+  $("#mtC").onclick=()=>{MT=[];rMuse()};
+  const send=async()=>{const v=$("#mtT").value.trim();if(!v)return;MT.push({de:"paciente",txt:v});rMuse();$("#mtB").insertAdjacentHTML("beforeend",'<div class="typing">✦ Muse está escrevendo…</div>');$("#mtB").scrollTop=1e6;
+    let r;try{r=MODE==="server"?await api("/crm/muse-teste",{msgs:MT,extras:$("#mEx").value}):(await new Promise(ok=>setTimeout(ok,900)),demoMuse(v,{}))}catch(e){r={resposta:"(erro: "+e.message+")"}}
+    const fl=[r.urgente&&"⚠ abriria alerta urgente",r.quer_agendar&&"chamaria a recepção para agendar",r.passar_humano&&!r.urgente&&!r.quer_agendar&&"passaria para a recepção",r.interesse&&"anotaria interesse: "+r.interesse].filter(Boolean).join(" · ");
+    MT.push({de:"muse",txt:r.resposta,flags:fl});rMuse();$("#mtB").scrollTop=1e6;$("#mtT").focus()};
+  $("#mtS").onclick=send;$("#mtT").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send()}};$("#mtB").scrollTop=1e6;
+}
+
+/* ───────── busca ───────── */
+function search(q){const r=$("#qres");q=q.trim().toLowerCase();if(!q){r.hidden=true;return}const qd=digits(q);
+  const L=S.contatos.filter(c=>nomeDe(c).toLowerCase().includes(q)||(qd.length>=3&&digits(c.tel).includes(qd))||(c.codigo&&c.codigo.toLowerCase()===q.replace(/^#/,""))).slice(0,7);
+  r.innerHTML=L.map(c=>`<button data-c="${c.id}"><div class="av sm">${esc(ini(c.nome||"✦"))}</div><div><b style="font-weight:500">${esc(nomeDe(c))}</b><div class="muted" style="font-size:11.5px">${esc(telFmt(c.tel))} ${ETP[c.etapa].n}</div></div></button>`).join("")||`<div class="empty" style="padding:14px">Nada encontrado</div>`;r.hidden=false}
+
+/* ───────── login ───────── */
+function showLogin(){$("#login").hidden=false;const api0=LS.get("crm_api","")||SERVIDOR_PADRAO;$("#lgApi").value=api0;$("#lgUser").value=LS.get("crm_email","");
+  if(api0){$("#lgApiBox").hidden=true;$("#lgSrv").hidden=false}
+  const msg=LS.get("crm_msg","");if(msg){$("#lgMsg").textContent=msg;$("#lgMsg").hidden=false;LS.del("crm_msg")}
+  $("#lgSrv").onclick=()=>{$("#lgApiBox").hidden=false;$("#lgSrv").hidden=true;$("#lgApi").focus()};
+  $("#lgEye").onclick=()=>{const i=$("#lgPass"),on=i.type==="password";i.type=on?"text":"password";$("#lgEye").classList.toggle("on",on)};
+  $("#lgDemo").onclick=()=>{LS.set("crm_sess",{mode:"demo",me:{nome:"Recepção",papel:"admin"}});location.reload()};
+  setTimeout(()=>($("#lgUser").value?$("#lgPass"):$("#lgUser")).focus(),50);
+  const go=async()=>{const api=$("#lgApi").value.trim().replace(/\/$/,"");$("#lgErr").textContent="";
+    if(!/^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1))/.test(api)){$("#lgApiBox").hidden=false;return $("#lgErr").textContent="Digite o endereço do servidor (começa com https://)"}
+    const email=$("#lgUser").value.trim();if(!email||!$("#lgPass").value)return $("#lgErr").textContent="Digite e-mail e senha";
+    $("#lgGo").disabled=true;$("#lgGo").textContent="Entrando…";
+    try{const r=await fetch(api+"/crm/entrar",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email,senha:$("#lgPass").value})});const d=await r.json().catch(()=>({}));
+      if(!r.ok)throw new Error(d.erro||"Não foi possível entrar");LS.set("crm_api",api);LS.set("crm_email",email);LS.set("crm_sess",{mode:"server",api,token:d.token,me:d.me});location.reload()}
+    catch(e){$("#lgErr").textContent=/fetch|network|Failed/i.test(e.message)?"Sem conexão com o servidor. Confira a internet e o endereço.":e.message;$("#lgPass").value="";$("#lgPass").focus()}
+    finally{$("#lgGo").disabled=false;$("#lgGo").textContent="Entrar"}};
+  $("#lgGo").onclick=go;$("#lgPass").onkeydown=e=>{if(e.key==="Enter")go()};$("#lgUser").onkeydown=e=>{if(e.key==="Enter")$("#lgPass").focus()}}
+
+/* sair: no servidor o token é cancelado na hora */
+async function sair(msg){if(MODE==="server"){try{await api("/crm/sair",{})}catch(e){}}
+  LS.del("crm_sess");if(msg)LS.set("crm_msg",msg);location.reload()}
+/* bloqueio automático: depois de BLOQUEIO_MIN minutos sem uso, pede a senha de novo */
+function bloqueioAuto(){if(MODE!=="server")return;let ult=Date.now();const mexeu=()=>{ult=Date.now()};
+  ["mousemove","mousedown","keydown","touchstart","wheel","scroll"].forEach(ev=>document.addEventListener(ev,mexeu,{passive:true,capture:true}));
+  setInterval(()=>{if(Date.now()-ult>BLOQUEIO_MIN*6e4)sair(`Por segurança, o CRM foi bloqueado depois de ${BLOQUEIO_MIN} minutos sem uso. Digite sua senha para continuar.`)},20000)}
+/* aviso do computador para lead novo e urgência (quando o CRM está minimizado) */
+function avisoPC(titulo,corpo){try{if(!("Notification"in window)||!document.hidden)return;if(Notification.permission==="granted")new Notification(titulo,{body:corpo,icon:"logo-ms.png"});else if(Notification.permission!=="denied")Notification.requestPermission()}catch(e){}}
+
+/* ───────── início ───────── */
+document.addEventListener("click",e=>{
+  const c=e.target.closest("[data-c]");if(c&&!e.target.closest("button:not([data-c])")){$("#qres").hidden=true;$("#q").value="";
+    if(c.classList.contains("deal")){const mv=e.target.closest("[data-mv]");if(mv){const cc=byC(c.dataset.c);const i=ETAPAS.findIndex(x=>x.id===cc.etapa);moveTo(cc,ETAPAS[i+ +mv.dataset.mv].id);return}}
+    openContato(c.dataset.c);return}
+  const mv=e.target.closest("[data-mv]");if(mv){const d=mv.closest(".deal");const cc=byC(d.dataset.c);const i=ETAPAS.findIndex(x=>x.id===cc.etapa);moveTo(cc,ETAPAS[i+ +mv.dataset.mv].id);return}
+  const cf=e.target.closest("[data-conf]");if(cf){e.stopPropagation();confirmar(S.agenda.find(x=>x.id===cf.dataset.conf));return}
+  const a=e.target.closest("[data-ag]");if(a){modalAgenda({id:a.dataset.ag});return}
+  const cg=e.target.closest("[data-cvgo]");if(cg){go("conversas");openChat(cg.dataset.cvgo);return}
+  const g=e.target.closest("[data-go]");if(g){go(g.dataset.go);return}
+  if(!e.target.closest(".search"))$("#qres").hidden=true;
+},true);
+$$(".nav button").forEach(b=>b.onclick=()=>go(b.dataset.v));
+$("#scrim").onclick=()=>{if($("#side").classList.contains("open")){$("#side").classList.remove("open");$("#scrim").classList.remove("on")}else closeDrawer()};
+$("#modal").onclick=e=>{if(e.target.id==="modal")closeModal()};
+$("#mBtn").onclick=()=>{$("#side").classList.add("open");$("#scrim").classList.add("on")};
+$("#newBtn").onclick=()=>VIEW==="agenda"?modalAgenda({unidade:AG.uni}):modalNovo();
+$("#q").oninput=e=>search(e.target.value);
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){if($("#modal").classList.contains("on"))closeModal();else if(DR.id)closeDrawer()}if(e.key==="/"&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){e.preventDefault();$("#q").focus()}});
+
+(async function boot(){
+  if(!SESS)return showLogin();
+  try{await DB.load()}catch(e){toast("Erro ao carregar: "+e.message)}
+  $("#meName").textContent=S.me?.nome||"Equipe";$("#meAv").textContent=ini(S.me?.nome);$("#meRole").textContent=MODE==="demo"?"Demonstração":S.me?.papel==="admin"?"Administrador":"Equipe";
+  $("#modeBox").innerHTML=MODE==="demo"?`<b>Modo demonstração</b><br>Pacientes e valores fictícios, só neste navegador.`:`<b>● Ao vivo</b><br>Leads do app chegam sozinhos.`;
+  const h=location.hash.slice(1);go(TITLES[h]?h:"painel");
+  if(MODE==="server"){setInterval(DB.poll,8000);bloqueioAuto();try{if("Notification"in window&&Notification.permission==="default")Notification.requestPermission()}catch(e){}}
+  $("#outBtn").onclick=()=>{if(MODE==="demo"||confirm("Sair do CRM?"))sair()};
+})();
