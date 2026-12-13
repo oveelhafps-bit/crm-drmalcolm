@@ -1,11 +1,11 @@
 {
- "versao": 2,
+ "versao": 3,
  "data": "2026-12-13",
- "notas": "Atualizações automáticas e rolagem corrigida no computador.",
+ "notas": "Mensagens automáticas da Muse, financeiro, estoque, fotos com autorização, relatório por origem e agenda com todas as unidades.",
  "arquivos": {
   "crm.js": {
-   "sha256": "f08f9be5cfe8f788ffa11baa88306abb761f02b8410fc6d647c89ef341806b6d",
-   "tam": 108204
+   "sha256": "bbfbde7affee3302c71f1a2147831f99efec07f60a10a41beb16ed890dfe0024",
+   "tam": 149083
   },
   "fonts/fonts.css": {
    "sha256": "7e0492afe1a8256767e000e664b44ac5c97cafb058f5773f0fccd5d45c2fcbe2",
@@ -32,8 +32,8 @@
    "tam": 13912
   },
   "index.html": {
-   "sha256": "40ef88cd424a66df86fed32e19f5fac4bcc5f4291eba1f474ec4e31d6669dbee",
-   "tam": 33310
+   "sha256": "9468392add9d6c55b4c24403d786d976775230fc1ec5f03e02d10da3b3bc33f9",
+   "tam": 33878
   },
   "logo-ms.png": {
    "sha256": "7388a5c88b41fde3cf6e8f3ff9090aeb011b4509a66d655c1146fa1c6f11493a",
