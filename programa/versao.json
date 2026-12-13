@@ -1,0 +1,43 @@
+{
+ "versao": 2,
+ "data": "2026-12-13",
+ "notas": "Atualizações automáticas e rolagem corrigida no computador.",
+ "arquivos": {
+  "crm.js": {
+   "sha256": "f08f9be5cfe8f788ffa11baa88306abb761f02b8410fc6d647c89ef341806b6d",
+   "tam": 108204
+  },
+  "fonts/fonts.css": {
+   "sha256": "7e0492afe1a8256767e000e664b44ac5c97cafb058f5773f0fccd5d45c2fcbe2",
+   "tam": 710
+  },
+  "fonts/manrope-latin-400-normal.woff2": {
+   "sha256": "463fd434ad53bc5796edc5b39081c50c50af11e317ba4fe361bdb5313efbcf4d",
+   "tam": 14404
+  },
+  "fonts/manrope-latin-500-normal.woff2": {
+   "sha256": "cd98ce1a554099df550ee3dc19f2919b405c3257c378b9787fd8fd99829f2ab5",
+   "tam": 14336
+  },
+  "fonts/manrope-latin-600-normal.woff2": {
+   "sha256": "42f57bf19e3306e11323d76f19811eaf3cd20998220e0004e41bb208e4c048ff",
+   "tam": 14352
+  },
+  "fonts/manrope-latin-700-normal.woff2": {
+   "sha256": "37385e2895792faf23d0554ef420b2cd06dd043cb455bf63462e292bcd2eac54",
+   "tam": 14456
+  },
+  "fonts/manrope-latin-800-normal.woff2": {
+   "sha256": "b5ec27ebf81113e73b9909e7c7f6740c70419c73cc0294dfd8c95c713d684ef6",
+   "tam": 13912
+  },
+  "index.html": {
+   "sha256": "40ef88cd424a66df86fed32e19f5fac4bcc5f4291eba1f474ec4e31d6669dbee",
+   "tam": 33310
+  },
+  "logo-ms.png": {
+   "sha256": "7388a5c88b41fde3cf6e8f3ff9090aeb011b4509a66d655c1146fa1c6f11493a",
+   "tam": 12083
+  }
+ }
+}

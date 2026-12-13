@@ -454,7 +454,8 @@ function rConfig(){const RD=cfg("retorno");const admin=MODE==="demo"||S.me?.pape
     <div>Só o administrador apaga fichas e exporta os dados</div><div>Os dados ficam no servidor, não no computador: nenhuma ficha de paciente fica salva no PC</div></div></div></div>`:""}
   <div class="card" style="margin-top:14px"><h3>Prazos de retorno</h3><div class="sub">Quantos dias depois do procedimento o CRM avisa para chamar o paciente · <b style="color:var(--warn)">confirmar com o Dr. Malcolm</b></div>
     <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px">${TRATS.filter(t=>t!=="Avaliação").map(t=>`<label class="form" style="display:grid;grid-template-columns:1fr 78px;align-items:center;gap:8px;font-size:12.5px;color:var(--txt)">${esc(t)}<input data-rd="${esc(t)}" inputmode="numeric" value="${RD[t]||""}" placeholder="—" style="height:36px;text-align:center"></label>`).join("")}</div>
-    <div style="display:flex;justify-content:flex-end;margin-top:14px"><button class="btn btn-g btn-sm" id="rdSave">Salvar prazos</button></div></div>`;
+    <div style="display:flex;justify-content:flex-end;margin-top:14px"><button class="btn btn-g btn-sm" id="rdSave">Salvar prazos</button></div></div>
+  ${noPrograma()?`<div class="card" style="margin-top:14px"><h3>Programa</h3><div class="sub" id="progSub">${progTexto()}</div><div class="actions"><button class="btn btn-o btn-sm" id="progBusca">Procurar atualização agora</button></div></div>`:""}`;
   const on=(id,f)=>{const e=$("#"+id);if(e)e.onclick=f};
   on("cfServer",()=>sair());
   on("cfReset",()=>{if(confirm("Apagar os dados de exemplo e criar outros?")){LS.del("crm_demo_v2");location.reload()}});
@@ -462,6 +463,10 @@ function rConfig(){const RD=cfg("retorno");const admin=MODE==="demo"||S.me?.pape
   on("cfBackup",()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({contatos:S.contatos,agenda:S.agenda,cfg:S.cfg},null,1)],{type:"application/json"}));a.download=`crm-backup-${new Date().toISOString().slice(0,10)}.json`;a.click()});
   on("pwGo",async()=>{const a=$("#pwA").value,n=$("#pwN").value;if(n!==$("#pwN2").value)return toast("As duas senhas novas não são iguais");
     try{await api("/crm/senha",{atual:a,nova:n});toast("Senha trocada");$("#pwA").value=$("#pwN").value=$("#pwN2").value=""}catch(e){toast(e.message)}});
+  on("progBusca",async()=>{toast("Procurando atualização…");const i=await progInfo("procurar");const s=$("#progSub");if(s)s.textContent=progTexto();
+    const r=i?.ultima?.resultado;
+    if(r==="pronta")progFaixa(true);else toast(r==="em-dia"?"O CRM já está na versão mais nova":r==="precisa-instalador"?"Essa atualização precisa do instalador novo do programa":r==="recusada"?"Atualização recusada por segurança. Avise quem cuida do CRM":"Não consegui procurar agora. Confira a internet")});
+  if(noPrograma()&&!progInfo.i)progInfo().then(()=>{const s=$("#progSub");if(s)s.textContent=progTexto()});
   on("rdSave",()=>{const R={};$$("[data-rd]").forEach(i=>{const v=+digits(i.value);if(v)R[i.dataset.rd]=v});DB.putCfg({retorno:R});toast("Prazos salvos")});
   on("uAdd",async()=>{try{await api("/crm/usuarios",{nome:$("#uNome").value.trim(),email:$("#uEmail").value.trim(),senha:$("#uPass").value,papel:$("#uPapel").value});const d=await api("/crm/dados");S.users=d.users;toast("Pessoa adicionada");rConfig()}catch(e){toast(e.message)}});
   $$("[data-udel]").forEach(b=>b.onclick=async()=>{if(!confirm("Remover acesso de "+b.dataset.udel+"?"))return;try{await api("/crm/usuarios",{email:b.dataset.udel,remover:true});S.users=S.users.filter(u=>u.email!==b.dataset.udel);rConfig()}catch(e){toast(e.message)}});
@@ -672,6 +677,27 @@ $("#qX").onclick=()=>{$("#q").value="";$("#qX").hidden=true;$("#qres").hidden=tr
 $("#newBtn").onclick=()=>VIEW==="agenda"?modalAgenda({unidade:AG.uni}):modalNovo();
 $("#q").oninput=e=>{search(e.target.value);$("#qX").hidden=!e.target.value};
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){if($("#modal").classList.contains("on"))closeModal();else if(DR.id)closeDrawer()}if(e.key==="/"&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){e.preventDefault();$("#q").focus()}});
+
+/* ── Programa do computador: mostra a versão em uso e avisa quando uma atualização chega ── */
+function noPrograma(){return location.protocol==="app:"}
+async function progInfo(acao){try{const r=await fetch("__programa/"+(acao||"info"),{method:acao?"POST":"GET"});if(r.ok)progInfo.i=await r.json()}catch(e){}return progInfo.i||null}
+function progTexto(){const i=progInfo.i;return i?`Versão ${i.versao} em uso · as atualizações chegam sozinhas pela internet`:"As atualizações chegam sozinhas pela internet"}
+function progFaixa(forcar){const i=progInfo.i;let f=$("#progFaixa");
+  const pend=i&&i.pendente,inst=i&&i.precisaInstalador&&!pend;
+  if(!pend&&!inst){if(f)f.remove();return}
+  const chave=pend?"v"+pend.versao:"instalador";
+  if(!forcar&&progFaixa.depois===chave)return;
+  if(f)f.remove();
+  f=document.createElement("div");f.id="progFaixa";f.setAttribute("role","status");
+  f.style.cssText="position:fixed;right:16px;bottom:16px;z-index:9999;width:min(340px,calc(100vw - 32px));background:#17130c;border:1px solid var(--line2);border-radius:14px;padding:14px 16px;box-shadow:0 18px 50px rgba(0,0,0,.6);display:grid;gap:10px;font-size:13px;color:var(--txt)";
+  const t=document.createElement("b");t.style.cssText="font-size:14px;color:var(--gold3)";t.textContent=pend?"Atualização do CRM pronta":"Há um programa novo do CRM";
+  const d=document.createElement("span");d.style.cssText="color:var(--mut);line-height:1.45";
+  d.textContent=pend?`Versão ${pend.versao}.${pend.notas?" "+pend.notas:""} Leva dois segundos. Se estiver preenchendo alguma ficha, salve antes.`:"Para receber as próximas novidades, instale o programa novo. Peça o instalador para quem cuida do CRM.";
+  const a=document.createElement("div");a.style.cssText="display:flex;gap:8px;justify-content:flex-end";
+  const mais=document.createElement("button");mais.className="btn btn-o btn-sm";mais.textContent=pend?"Depois":"Entendi";mais.onclick=()=>{progFaixa.depois=chave;f.remove()};a.append(mais);
+  if(pend){const ok=document.createElement("button");ok.className="btn btn-g btn-sm";ok.textContent="Atualizar agora";ok.onclick=async()=>{ok.disabled=true;ok.textContent="Atualizando…";try{await fetch("__programa/aplicar",{method:"POST"})}catch(e){}};a.append(ok)}
+  f.append(t,d,a);document.body.append(f)}
+if(noPrograma()){progInfo().then(()=>progFaixa());setInterval(()=>progInfo().then(()=>progFaixa()),60000)}
 
 (async function boot(){
   if(!SESS)return showLogin();
