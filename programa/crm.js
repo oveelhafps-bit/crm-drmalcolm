@@ -17,7 +17,7 @@ const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.par
 
 /* Endereço do servidor da clínica. Depois de publicar, coloque aqui para ninguém precisar digitar. */
 const SERVIDOR_PADRAO="https://servidor-drmalcolm.oveelhafps.workers.dev";
-const BLOQUEIO_MIN=15; // minutos sem uso até pedir a senha de novo
+const BLOQUEIO_MIN=30; // minutos sem uso até pedir a senha de novo
 
 /* ───────── listas da clínica ───────── */
 const ETAPAS=[

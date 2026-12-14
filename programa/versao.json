@@ -1,10 +1,10 @@
 {
- "versao": 14,
+ "versao": 15,
  "data": "2026-12-14",
- "notas": "A Muse avisa o doutor sozinha no Telegram.",
+ "notas": "Bloqueio por segurança depois de 30 minutos sem uso.",
  "arquivos": {
   "crm.js": {
-   "sha256": "b35340ae41f53b8230cf0e8b3cc62591e19e1adf3d6b993b6e67d2e677ccebda",
+   "sha256": "bf528b48a47cdeb3bc20587aac373392e1d1506a8b7410c9c621372e35b0a481",
    "tam": 171298
   },
   "fonts/fonts.css": {
@@ -32,7 +32,7 @@
    "tam": 13912
   },
   "index.html": {
-   "sha256": "001139d7c048829f55df989b937ff940d919e0a462cc9d92d9723d1c8f565729",
+   "sha256": "d4f12db3f0054babfc5274b31db6371f4a397b8bb6838cb61361e69e4eade57a",
    "tam": 34110
   },
   "logo-ms.png": {
