@@ -1,11 +1,11 @@
 {
- "versao": 15,
+ "versao": 16,
  "data": "2026-12-14",
- "notas": "Bloqueio por segurança depois de 30 minutos sem uso.",
+ "notas": "Lembretes com um toque: lista do dia, enviar uma por uma.",
  "arquivos": {
   "crm.js": {
-   "sha256": "bf528b48a47cdeb3bc20587aac373392e1d1506a8b7410c9c621372e35b0a481",
-   "tam": 171298
+   "sha256": "e691c6095796d177d98821fc16feb7ba217b4498503678f64828208830a0b604",
+   "tam": 175302
   },
   "fonts/fonts.css": {
    "sha256": "7e0492afe1a8256767e000e664b44ac5c97cafb058f5773f0fccd5d45c2fcbe2",
@@ -32,7 +32,7 @@
    "tam": 13912
   },
   "index.html": {
-   "sha256": "d4f12db3f0054babfc5274b31db6371f4a397b8bb6838cb61361e69e4eade57a",
+   "sha256": "35a18bdcb6214ed404be02ae1c667ee9ceb1276e882868551e21ff30a3438c22",
    "tam": 34110
   },
   "logo-ms.png": {

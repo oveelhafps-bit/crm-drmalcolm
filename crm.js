@@ -158,15 +158,15 @@ function counts(){const hoje=sod(now());
   $("#cLeads").textContent=novosApp().length;$("#cLeads").hidden=!novosApp().length;
   $("#cFunil").textContent=S.contatos.filter(c=>!["fechado","perdido"].includes(c.etapa)).length;
   const h=S.agenda.filter(a=>sod(a.inicio)===hoje&&a.status!=="cancelado").length;$("#cHoje").textContent=h;$("#cHoje").hidden=!h;
-  const r=retornosList().filter(x=>x.urg).length;$("#cRet").textContent=r;$("#cRet").hidden=!r;
+  const r=retornosList().filter(x=>x.urg&&!lembFeito(x)).length;$("#cRet").textContent=r;$("#cRet").hidden=!r;
   const cv=S.contatos.filter(c=>c.naoLidas||c.alerta).length;$("#cConv").textContent=cv;$("#cConv").hidden=!cv;$("#cConv").style.background=S.contatos.some(c=>c.alerta==="urgente")?"#e07a6a":"";
   const ea=estAlertas();$("#cEst").textContent=ea;$("#cEst").hidden=!ea;
   $("#cMuse").textContent=museOn()?"●":"off";$("#cMuse").style.color=museOn()?"#4fbf8b":"var(--mut)";$("#cMuse").style.background="transparent"}
 function fill(tpl,c,a){const tr=a?.trat&&a.trat!=="Avaliação"?a.trat:(c?.interesse||"seu tratamento");const pn=(c?.nome||"").split(" ")[0]||"tudo bem";
-  let dia="";if(a){const d=sod(a.inicio)-sod(now());dia=d===0?"hoje":d===1?"amanhã":"no dia "+dfmt(a.inicio,{weekday:"long",day:"2-digit",month:"2-digit"})}
+  let dia="";if(a&&a.inicio){const d=Math.round((sod(a.inicio)-sod(now()))/DAY);dia=d===0?"hoje":d===1?"amanhã":"no dia "+dfmt(a.inicio,{weekday:"long",day:"2-digit",month:"2-digit"})}
   return tpl.replace(/\{nome\}/g,pn).replace(/\{tratamento\}/g,tr).replace(/\{unidade\}/g,a?.unidade||c?.unidade||UNIDADES[0]).replace(/\{data\}/g,dia).replace(/\{hora\}/g,a?hfmt(a.inicio):"").replace(/\{link\}/g,(S.cfg.auto||{}).linkGoogle||"(link do Google)")}
 function wa(c,text){const d=digits(c?.tel);if(!d){toast("Cadastre o WhatsApp do paciente primeiro");openContato(c.id,"dados");return}
-  const n=d.startsWith("55")&&d.length>11?d:"55"+d;window.open(`https://wa.me/${n}${text?"?text="+encodeURIComponent(text):""}`,"_blank","noopener");
+  const n=d.startsWith("55")&&d.length>11?d:"55"+d;window.open(`https://api.whatsapp.com/send?phone=${n}${text?"&text="+encodeURIComponent(text):""}`,"_blank","noopener");
   addHist(c,"wa",text?`Mensagem enviada: “${text.slice(0,70)}${text.length>70?"…":""}”`:"Conversa aberta no WhatsApp")}
 function addHist(c,tipo,txt){c.hist=c.hist||[];c.hist.push({t:now(),tipo,txt,by:S.me?.nome||"Equipe"});c.ultimoContato=now();DB.put("contatos",c)}
 function setEtapa(c,e,extra){if(c.etapa===e)return;const de=ETP[c.etapa]?.n;c.etapa=e;c.visto=true;if(extra)Object.assign(c,extra);
@@ -181,7 +181,7 @@ function rPainel(){
   const pipe=C.filter(c=>["conversa","agendado","compareceu"].includes(c.etapa)).reduce((s,c)=>s+(+c.valor||0),0);
   const conv=leads30.length?Math.round(100*leads30.filter(c=>c.etapa==="fechado").length/leads30.length):0;
   const ag=S.agenda.filter(a=>sod(a.inicio)===hoje&&a.status!=="cancelado").sort((a,b)=>a.inicio-b.inicio);
-  const na=novosApp();const ret=retornosList().filter(r=>r.urg).slice(0,5);
+  const na=novosApp();const ret=retornosList().filter(r=>r.urg&&!lembFeito(r)).slice(0,5);
   const parados=C.filter(c=>["novo","conversa"].includes(c.etapa)&&T-(c.ultimoContato||c.criado)>2*DAY).slice(0,5);
   const pct=prev?Math.round(100*(fat30-prev)/prev):0;
   const alertas=C.filter(c=>c.alerta).sort((a,b)=>(b.alerta==="urgente")-(a.alerta==="urgente"));
@@ -403,20 +403,45 @@ function rAgenda(){if(!AG.seg){const t=now();AG.seg=sod(t)-((new Date(t).getDay(
 }
 
 /* ───────── RETORNOS ───────── */
-function retornosList(){const T=now(),out=[];const RD=cfg("retorno");const mes=new Date().getMonth(),dia=new Date().getDate();
+function retornosList(){const T=now(),out=[];const RD=cfg("retorno");const mes=new Date().getMonth(),dia=new Date().getDate(),ano=new Date().getFullYear();
+  const au=autoDe(),hoje=sod(T),ym=new Date().toISOString().slice(0,7);
   for(const c of S.contatos){if(!c.nome)continue;const futuro=S.agenda.some(a=>a.cid===c.id&&a.inicio>T&&a.status!=="cancelado");
     const last={};(c.trats||[]).forEach(t=>{if(!last[t.trat]||t.data>last[t.trat].data)last[t.trat]=t});
     for(const t of Object.values(last)){const d=RD[t.trat];if(!d)continue;const due=t.data+d*DAY;const dif=Math.round((due-T)/DAY);
-      if(dif<=21&&dif>=-90&&!futuro)out.push({c,tipo:"retorno",ord:dif,urg:dif<=7,tpl:"retorno",trat:t.trat,txt:`Retorno de ${t.trat} ${dif<0?`venceu há ${-dif} dias`:dif===0?"vence hoje":`em ${dif} dias`}`})}
-    if(c.nasc){const n=new Date(c.nasc+"T12:00");if(n.getMonth()===mes){const dd=n.getDate()-dia;if(dd>=-3&&dd<=7)out.push({c,tipo:"aniversario",ord:dd,urg:dd===0,tpl:"aniversario",txt:dd===0?"Faz aniversário hoje 🎉":dd>0?`Aniversário dia ${n.getDate()}`:`Fez aniversário dia ${n.getDate()}`})}}
-    const lastT=Math.max(c.ultimo||0,...(c.trats||[]).map(t=>t.data));if(c.etapa==="fechado"&&lastT&&T-lastT>150*DAY&&!futuro)out.push({c,tipo:"inativo",ord:50,urg:false,tpl:"reativar",txt:`Sem vir há ${Math.round((T-lastT)/DAY/30)} meses`});
+      if(dif<=21&&dif>=-90&&!futuro)out.push({c,k:`ret:${t.trat}:${t.data}`,tipo:"retorno",ord:dif,urg:dif<=7,tpl:"retorno",trat:t.trat,txt:`Retorno de ${t.trat} ${dif<0?`venceu há ${-dif} dias`:dif===0?"vence hoje":`em ${dif} dias`}`})}
+    for(const t of c.trats||[]){const dd=Math.round((hoje-sod(t.data))/DAY);
+      if(dd>=1&&dd<=2)out.push({c,k:`pos:${t.trat}:${t.data}`,tipo:"pos",ord:dd,urg:false,tpl:"posconsulta",trat:t.trat,txt:`Fez ${t.trat} ${dd===1?"ontem":"anteontem"}`});
+      if(au.linkGoogle&&dd>=au.diasAvaliacao&&dd<=au.diasAvaliacao+3)out.push({c,k:`aval:${t.data}`,tipo:"avaliacao",ord:dd,urg:false,tpl:"avaliacao",trat:t.trat,txt:`${t.trat} há ${dd} dias`})}
+    if(c.nasc){const n=new Date(c.nasc+"T12:00");if(n.getMonth()===mes){const dd=n.getDate()-dia;if(dd>=-3&&dd<=7)out.push({c,k:`aniv:${ano}`,tipo:"aniversario",ord:dd,urg:dd===0,tpl:"aniversario",txt:dd===0?"Faz aniversário hoje 🎉":dd>0?`Aniversário dia ${n.getDate()}`:`Fez aniversário dia ${n.getDate()}`})}}
+    const lastT=Math.max(c.ultimo||0,...(c.trats||[]).map(t=>t.data));if(c.etapa==="fechado"&&lastT&&T-lastT>150*DAY&&!futuro)out.push({c,k:`inat:${ym}`,tipo:"inativo",ord:50,urg:false,tpl:"reativar",txt:`Sem vir há ${Math.round((T-lastT)/DAY/30)} meses`});
   }
-  const am=sod(T)+DAY;S.agenda.filter(a=>sod(a.inicio)===am&&a.status==="agendado").forEach(a=>{const c=byC(a.cid);if(c)out.push({c,a,tipo:"confirmar",ord:-100,urg:true,tpl:"confirmar",txt:`Confirmar ${a.trat.toLowerCase()} amanhã às ${hfmt(a.inicio)}`})});
-  S.agenda.filter(a=>a.status==="faltou"&&T-a.inicio<14*DAY).forEach(a=>{const c=byC(a.cid);if(c&&!S.agenda.some(x=>x.cid===c.id&&x.inicio>T))out.push({c,a,tipo:"faltou",ord:-50,urg:true,tpl:"faltou",txt:`Faltou em ${dfmt(a.inicio)} — remarcar`})});
+  const am=hoje+DAY;S.agenda.filter(a=>sod(a.inicio)===am&&a.status==="agendado").forEach(a=>{const c=byC(a.cid);if(c)out.push({c,a,k:`conf:${a.id}`,tipo:"confirmar",ord:a.inicio,urg:true,tpl:"confirmar",txt:`${a.trat} amanhã às ${hfmt(a.inicio)}`})});
+  S.agenda.filter(a=>sod(a.inicio)===hoje&&a.inicio>T&&["agendado","confirmado"].includes(a.status)).forEach(a=>{const c=byC(a.cid);if(c)out.push({c,a,k:`lemb:${a.id}`,tipo:"lembrete",ord:a.inicio,urg:false,tpl:"lembrete",txt:`${a.trat} hoje às ${hfmt(a.inicio)}`})});
+  S.agenda.filter(a=>a.status==="faltou"&&T-a.inicio<14*DAY).forEach(a=>{const c=byC(a.cid);if(c&&!S.agenda.some(x=>x.cid===c.id&&x.inicio>T))out.push({c,a,k:`falt:${a.id}`,tipo:"faltou",ord:a.inicio,urg:true,tpl:"faltou",txt:`Faltou em ${dfmt(a.inicio)}: remarcar`})});
   return out.sort((a,b)=>a.ord-b.ord)}
-function rRetornos(){const L=retornosList();const G=[["confirmar","Confirmar consultas de amanhã"],["faltou","Faltaram — remarcar"],["retorno","Retornos de procedimento"],["aniversario","Aniversariantes"],["inativo","Pacientes para reativar"]];
-  $("#v-retornos").innerHTML=G.map(([k,t])=>{const it=L.filter(x=>x.tipo===k);if(!it.length)return"";return`<div class="eyebrow" style="margin:6px 0 10px">${t} · ${it.length}</div><div class="card" style="padding:6px 14px;margin-bottom:20px"><div class="list">${it.map((r,i)=>`<div class="li"><div class="av sm">${esc(ini(r.c.nome))}</div><div class="t clickable" data-c="${r.c.id}"><b>${esc(r.c.nome)}</b><small style="${r.urg?"color:var(--warn)":""}">${esc(r.txt)}</small></div><button class="btn btn-wa btn-sm" data-rw="${k}:${i}">Enviar mensagem</button></div>`).join("")}</div></div>`}).join("")||`<div class="card empty">Nenhum retorno pendente ✦</div>`;
-  $$("[data-rw]").forEach(b=>b.onclick=()=>{const[k,i]=b.dataset.rw.split(":");const r=L.filter(x=>x.tipo===k)[+i];const m=cfg("msgs").find(x=>x.id===r.tpl);wa(r.c,fill(m.t,r.c,r.a||(r.trat?{trat:r.trat}:null)));b.textContent="Enviada ✓";b.disabled=true});}
+const LEMB_GRUPOS=[["confirmar","Confirmar consultas de amanhã"],["lembrete","Lembrete de quem vem hoje"],["pos","Pós-procedimento"],["faltou","Faltaram: remarcar"],["retorno","Retornos de procedimento"],["avaliacao","Pedir avaliação no Google"],["aniversario","Aniversariantes"],["inativo","Pacientes para reativar"]];
+const lembFeito=r=>!!(r.c.lemb||{})[r.k];
+const lembMsg=r=>{const m=cfg("msgs").find(x=>x.id===r.tpl);return fill(m?m.t:"",r.c,r.a||(r.trat?{trat:r.trat}:null))};
+function lembMarcar(r,txt){const L={...(r.c.lemb||{})};const lim=now()-400*DAY;for(const k in L)if(L[k]<lim)delete L[k];L[r.k]=now();r.c.lemb=L;wa(r.c,txt)}
+function rRetornos(){const L=retornosList();
+  const html=LEMB_GRUPOS.map(([k,t])=>{const it=L.filter(x=>x.tipo===k);if(!it.length)return"";const pend=it.filter(r=>!lembFeito(r)),feitos=it.length-pend.length;
+    return`<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:6px 0 10px"><div class="eyebrow" style="margin:0">${t} · ${pend.length}${feitos?` <span style="color:var(--ok)">(${feitos} ${feitos>1?"enviadas":"enviada"} ✓)</span>`:""}</div>${pend.length>1?`<button class="btn btn-wa btn-sm" data-seq="${k}" style="margin-left:auto">Enviar uma por uma (${pend.length})</button>`:""}</div>
+    <div class="card" style="padding:6px 14px;margin-bottom:20px"><div class="list">${pend.map(r=>`<div class="li"><div class="av sm">${esc(ini(r.c.nome))}</div><div class="t clickable" data-c="${r.c.id}"><b>${esc(r.c.nome)}</b><small style="${r.urg?"color:var(--warn)":""}">${esc(r.txt)}</small></div><button class="btn btn-wa btn-sm" data-rw="${esc(r.k)}|${r.c.id}">Enviar</button></div>`).join("")||`<div class="empty" style="padding:14px 0">Tudo enviado ✓</div>`}</div></div>`}).join("");
+  $("#v-retornos").innerHTML=(html?`<p class="muted" style="margin:0 0 16px;max-width:70ch">Cada mensagem já vem escrita. Toque em <b>Enviar</b>: o WhatsApp abre com o texto pronto, é só apertar enviar lá. Depois de enviada, ela sai da lista. Os textos ficam em Mensagens prontas.</p>`:"")+(html||`<div class="card empty">Nenhum lembrete para hoje ✦</div>`);
+  const achar=v=>{const[k,cid]=v.split("|");return L.find(r=>r.k===k&&r.c.id===cid)};
+  $$("[data-rw]").forEach(b=>b.onclick=()=>{const r=achar(b.dataset.rw);if(!r)return;lembMarcar(r,lembMsg(r));setTimeout(rRetornos,300)});
+  $$("[data-seq]").forEach(b=>b.onclick=()=>lembSeq(L.filter(x=>x.tipo===b.dataset.seq&&!lembFeito(x)),(LEMB_GRUPOS.find(g=>g[0]===b.dataset.seq)||[])[1]));
+  counts&&counts()}
+/* envia uma por uma: mostra a mensagem, abre o WhatsApp e passa para a próxima */
+function lembSeq(F,titulo){let i=0,env=0;
+  const tela=()=>{if(i>=F.length){$("#mbox").innerHTML=`<button class="xbtn" data-close aria-label="Fechar">${XSVG}</button><h3>Pronto!</h3><p class="muted" style="margin-top:8px">${env} ${env===1?"mensagem aberta":"mensagens abertas"} no WhatsApp${F.length-env?`, ${F.length-env} ${F.length-env===1?"pulada":"puladas"}`:""}.</p><div class="actions" style="margin-top:16px"><button class="btn btn-g" data-close>Fechar</button></div>`;$$("[data-close]",$("#mbox")).forEach(b=>b.onclick=()=>{closeModal();rRetornos()});return}
+    const r=F[i];$("#mbox").innerHTML=`<button class="xbtn" data-close aria-label="Fechar">${XSVG}</button>
+      <div class="eyebrow">${esc(titulo||"Lembretes")} · ${i+1} de ${F.length}</div><h3 style="margin-top:6px">${esc(r.c.nome)}</h3><div class="muted" style="font-size:13px;margin-top:4px">${esc(r.txt)}${r.c.tel?" · "+esc(telFmt(r.c.tel)):" · sem WhatsApp cadastrado"}</div>
+      <div class="form" style="margin-top:14px"><label>Mensagem (pode mudar antes de enviar)<textarea id="sqT" style="height:120px">${esc(lembMsg(r))}</textarea></label></div>
+      <div class="actions" style="margin-top:14px;justify-content:space-between"><button class="btn btn-o" id="sqP">Pular</button><button class="btn btn-wa" id="sqE" ${r.c.tel?"":"disabled"}>Abrir no WhatsApp e ir para a próxima</button></div>`;
+    $$("[data-close]",$("#mbox")).forEach(b=>b.onclick=()=>{closeModal();rRetornos()});
+    $("#sqP").onclick=()=>{i++;tela()};$("#sqE").onclick=()=>{lembMarcar(r,$("#sqT").value);env++;i++;tela()}};
+  modal("",tela)}
 /* ───────── MENSAGENS ───────── */
 function rMsgs(){const M=cfg("msgs");const ex={nome:"Ana Paula",interesse:"Protocolo de Lábios",unidade:"Vila Formosa"};const exA={trat:"Avaliação",inicio:sod(now())+DAY+15*36e5,unidade:"Vila Formosa"};
   $("#v-mensagens").innerHTML=`<p class="muted" style="margin-bottom:14px">Use <b style="color:var(--gold3)">{nome}</b>, <b style="color:var(--gold3)">{tratamento}</b>, <b style="color:var(--gold3)">{unidade}</b>, <b style="color:var(--gold3)">{data}</b> e <b style="color:var(--gold3)">{hora}</b>: o CRM troca pelos dados do paciente.</p>
