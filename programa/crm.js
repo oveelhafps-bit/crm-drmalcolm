@@ -69,7 +69,7 @@ async function api(path,body,method){
 const DB={
   async load(){
     if(MODE==="demo"){const d=LS.get("crm_demo_v2",null)||seed();if(!d.estoque)demoExtras(d);Object.assign(S,d);S.msgs=d.msgs||{};S.importacao=d.importacao||null;S.me=SESS.me;return}
-    const d=await api("/crm/dados");Object.assign(S,{contatos:d.contatos||[],agenda:d.agenda||[],estoque:d.estoque||[],cfg:d.cfg||{},users:d.users||[],me:d.me,whatsapp:!!d.whatsapp,importacao:d.importacao||null});DB.since=d.agora;
+    const d=await api("/crm/dados");Object.assign(S,{contatos:d.contatos||[],agenda:d.agenda||[],estoque:d.estoque||[],cfg:d.cfg||{},users:d.users||[],me:d.me,whatsapp:!!d.whatsapp,waLigado:!!d.waLigado,ia:!!d.ia,importacao:d.importacao||null});DB.since=d.agora;
   },
   saveDemo(){if(MODE==="demo")LS.set("crm_demo_v2",{contatos:S.contatos,agenda:S.agenda,estoque:S.estoque,cfg:S.cfg,msgs:S.msgs,importacao:S.importacao})},
   async put(tipo,item){item.upd=now();const L=S[tipo];const i=L.findIndex(x=>x.id===item.id);i<0?L.unshift(item):(L[i]=item);
@@ -635,6 +635,7 @@ function rMuse(){const m=S.cfg.muse||{};const hoje=sod(now());const C=S.contatos
     <div class="ch-f" style="padding:0;border:0"><textarea id="mtT" rows="1" placeholder="Mensagem de teste…"></textarea><button class="btn btn-g" id="mtS">Enviar</button></div>
     <div style="display:flex;justify-content:flex-end;margin-top:8px"><button class="btn btn-o btn-sm" id="mtC">Limpar teste</button></div></div></div>
   ${histCard()}
+  ${waCard()}
   ${autoCard()}
   ${drCard()}
   <div class="grid row2" style="margin-top:14px">
@@ -651,7 +652,7 @@ function rMuse(){const m=S.cfg.muse||{};const hoje=sod(now());const C=S.contatos
     <div>Não pede exames, documentos nem fotos íntimas</div>
     <div>Se a recepção responder (pelo CRM ou pelo celular), a Muse para naquela conversa</div></div>
     <p class="note" style="margin-top:12px">Ela já conhece os 20 tratamentos do app (como funciona, sessão, resultado, duração, cuidados e perguntas frequentes) e as duas unidades.</p></div></div>`;
-  bindHist();bindAuto();bindDr();
+  bindHist();bindAuto();bindDr();bindWa();
   $("#mSw").onclick=()=>{DB.putCfg({muse:{...m,ligada:!museOn()}});counts();rMuse();toast(museOn()?"Muse ligada":"Muse desligada")};
   $("#mExS").onclick=()=>{DB.putCfg({muse:{...m,ligada:museOn(),extras:$("#mEx").value}});toast("Informações salvas")};
   $("#mtC").onclick=()=>{MT=[];rMuse()};
@@ -931,6 +932,14 @@ async function bindGcal(){const box=$("#gcBox");if(!box)return;const pinta=d=>{i
     const m=$("#gcM");if(m)m.onchange=()=>chama({modo:m.value});const gu=$("#gcU");if(gu)gu.onfocus=()=>gu.select()};
   try{pinta(await api("/crm/agenda-link"))}catch(e){box.innerHTML=`<p class="note">Não consegui carregar: ${esc(e.message)}</p>`}}
 
+/* ───────── LIGAR O WHATSAPP OFICIAL ───────── */
+function waCard(){if(MODE!=="server"||!isAdmin())return"";const ok=(b,t)=>`<li style="display:flex;gap:10px;align-items:baseline"><b style="color:${b?"var(--ok)":"var(--warn)"};width:16px">${b?"✓":"○"}</b><span>${t}</span></li>`;
+  return`<div class="card" style="margin-top:14px" id="waBox"><h3>WhatsApp oficial</h3><div class="sub">O que falta para as mensagens chegarem aqui e a Muse responder</div>
+  <ul style="list-style:none;display:grid;gap:8px;margin:6px 0 12px;font-size:13.5px">${ok(S.whatsapp,"Token e número do WhatsApp na Cloudflare (WA_TOKEN e WA_PHONE_ID)")}${ok(S.ia,"Inteligência artificial ligada")}${ok(S.waLigado,"Número ligado a este servidor")}</ul>
+  <div class="actions"><button class="btn ${S.waLigado?"btn-o":"btn-g"} btn-sm" id="waGo" ${S.whatsapp?"":"disabled"}>${S.waLigado?"Ligar de novo":"Ligar o WhatsApp"}</button></div>
+  <p class="note" style="margin-top:8px">${S.whatsapp?"O botão cadastra este servidor na Meta, liga a conta do WhatsApp e registra o número. Pode apertar de novo sem problema.":"Primeiro coloque WA_TOKEN, WA_PHONE_ID, WA_APP_SECRET e WA_VERIFY_TOKEN na Cloudflare, em Variables and Secrets. Depois atualize esta página."} Para testar com calma, deixe a Muse desligada: as mensagens chegam em Conversas e ninguém responde sozinho.</p></div>`}
+function bindWa(){const b=$("#waGo");if(!b)return;b.onclick=async()=>{b.disabled=true;b.textContent="Ligando…";
+  try{const r=await api("/crm/wa-ligar",{});S.waLigado=true;toast("WhatsApp ligado! Mande uma mensagem para o número do CRM para testar");rMuse()}catch(e){toast(e.message);b.disabled=false;b.textContent="Ligar o WhatsApp"}}}
 /* ───────── MUSE DO DOUTOR: o Dr. Malcolm consulta e atualiza o CRM pelo WhatsApp ───────── */
 const drDe=()=>({ligado:false,numeros:[],...(((S.cfg.muse||{}).doutor)||{})});
 function drCard(){const d=drDe(),adm=isAdmin();const fmt=n=>{const l=String(n).replace(/^55/,"");return l.length>=10?`(${l.slice(0,2)}) ${l.slice(2,-4)}-${l.slice(-4)}`:n};
