@@ -961,10 +961,13 @@ function tgBloco(){if(MODE!=="server")return"";const t=S.tg||{},adm=isAdmin();
   return`<div class="tpl" style="padding:12px 14px;font-size:13px;line-height:1.55;display:grid;gap:10px">
     <div><b style="color:${lig?"var(--ok)":"var(--warn)"}">${lig?"✓":"○"}</b> ${lig?`Telegram ligado: ${esc((t.nomes||[]).join(", "))}`:"Nenhum celular ligado ao robô ainda"}${t.bot?` <span style="color:var(--mut)">(@${esc(t.bot)})</span>`:""}</div>
     ${TGLINK?`<div style="display:grid;gap:8px"><div>Abra este link <b>no celular do doutor</b> e toque em <b>Começar</b>. Vale por 1 hora e só uma vez.</div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn btn-g btn-sm" style="text-decoration:none" href="${esc(TGLINK)}" target="_blank" rel="noopener">Abrir no Telegram</a><button class="btn btn-o btn-sm" id="tgCp">Copiar link</button></div></div>`:""}
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><input id="tgLk" readonly value="${esc(TGLINK)}" style="flex:1 1 280px;min-width:0;font-size:13px" aria-label="Link para o celular do doutor"><button class="btn btn-g btn-sm" id="tgCp">Copiar link</button></div></div>`:""}
     ${adm?`<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ${lig?"btn-o":"btn-g"} btn-sm" id="tgGo">${TGLINK?"Gerar outro link":lig?"Ligar outro celular":"Ligar o Telegram"}</button>${lig?`<button class="btn btn-o btn-sm" id="tgOff">Desligar todos</button>`:""}</div>`:""}</div>`}
 function bindTg(){const g=$("#tgGo"),o=$("#tgOff"),c=$("#tgCp");
-  if(c)c.onclick=()=>{navigator.clipboard?.writeText(TGLINK).then(()=>toast("Link copiado. Mande para o celular do doutor"),()=>toast(TGLINK))};
+  const lk=$("#tgLk");if(lk)lk.onfocus=lk.onclick=()=>lk.select();
+  if(c)c.onclick=async()=>{let ok=false;lk.focus();lk.select();try{ok=document.execCommand("copy")}catch{}
+    if(!ok)try{await navigator.clipboard.writeText(TGLINK);ok=true}catch{}
+    toast(ok?"Link copiado. Cole no WhatsApp do doutor":"Selecione o link na caixa e aperte Ctrl+C")};
   if(g)g.onclick=async()=>{g.disabled=true;g.textContent="Ligando…";try{const r=await api("/crm/tg-ligar",{});TGLINK=r.link;S.tg={...S.tg,bot:r.bot};rMuse();toast("Link pronto: abra no celular do doutor")}catch(e){toast(e.message);g.disabled=false;g.textContent="Ligar o Telegram"}};
   if(o)o.onclick=async()=>{if(!confirm("Desligar o Telegram? O doutor não vai mais conseguir mexer no CRM pelo robô até ligar de novo."))return;try{await api("/crm/tg-desligar",{});S.tg={...S.tg,ligados:0,nomes:[]};TGLINK="";rMuse();toast("Telegram desligado")}catch(e){toast(e.message)}}}
 async function tgAtualiza(){if(MODE!=="server"||!TGLINK)return;try{const t=await api("/crm/tg-status",{});if(t.ligados>(S.tg.ligados||0)){S.tg=t;TGLINK="";toast("Telegram do doutor ligado!");if(document.getElementById("drBox"))rMuse()}}catch{}}
