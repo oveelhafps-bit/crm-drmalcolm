@@ -1,7 +1,7 @@
 {
- "versao": 3,
- "data": "2026-12-13",
- "notas": "Mensagens automáticas da Muse, financeiro, estoque, fotos com autorização, relatório por origem e agenda com todas as unidades.",
+ "versao": 4,
+ "data": "2026-12-14",
+ "notas": "Corrige as telas Financeiro e Estoque, que apareciam vazias depois da atualização.",
  "arquivos": {
   "crm.js": {
    "sha256": "bbfbde7affee3302c71f1a2147831f99efec07f60a10a41beb16ed890dfe0024",
@@ -32,8 +32,8 @@
    "tam": 13912
   },
   "index.html": {
-   "sha256": "9468392add9d6c55b4c24403d786d976775230fc1ec5f03e02d10da3b3bc33f9",
-   "tam": 33878
+   "sha256": "90bed2cd2dc4abfd7ecabbdf0c505d0a4522405a410990c1a1d4c0718a9e707b",
+   "tam": 33886
   },
   "logo-ms.png": {
    "sha256": "7388a5c88b41fde3cf6e8f3ff9090aeb011b4509a66d655c1146fa1c6f11493a",
