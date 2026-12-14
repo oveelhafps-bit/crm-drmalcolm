@@ -636,6 +636,7 @@ function rMuse(){const m=S.cfg.muse||{};const hoje=sod(now());const C=S.contatos
     <div style="display:flex;justify-content:flex-end;margin-top:8px"><button class="btn btn-o btn-sm" id="mtC">Limpar teste</button></div></div></div>
   ${histCard()}
   ${autoCard()}
+  ${drCard()}
   <div class="grid row2" style="margin-top:14px">
   <div class="card"><h3>Informações extras para a Muse</h3><div class="sub">O que ela ainda não sabe: horário de funcionamento, valores que podem ser informados, estacionamento, formas de pagamento, promoções</div>
     <div class="form"><textarea id="mEx" style="height:180px" placeholder="Ex.:\nHorário: segunda a sexta, 9h às 19h; sábado, 9h às 14h.\nEstacionamento conveniado na unidade Vila Formosa.\nParcelamos em até 10x no cartão.">${esc(m.extras||"")}</textarea></div>
@@ -650,7 +651,7 @@ function rMuse(){const m=S.cfg.muse||{};const hoje=sod(now());const C=S.contatos
     <div>Não pede exames, documentos nem fotos íntimas</div>
     <div>Se a recepção responder (pelo CRM ou pelo celular), a Muse para naquela conversa</div></div>
     <p class="note" style="margin-top:12px">Ela já conhece os 20 tratamentos do app (como funciona, sessão, resultado, duração, cuidados e perguntas frequentes) e as duas unidades.</p></div></div>`;
-  bindHist();bindAuto();
+  bindHist();bindAuto();bindDr();
   $("#mSw").onclick=()=>{DB.putCfg({muse:{...m,ligada:!museOn()}});counts();rMuse();toast(museOn()?"Muse ligada":"Muse desligada")};
   $("#mExS").onclick=()=>{DB.putCfg({muse:{...m,ligada:museOn(),extras:$("#mEx").value}});toast("Informações salvas")};
   $("#mtC").onclick=()=>{MT=[];rMuse()};
@@ -930,6 +931,19 @@ async function bindGcal(){const box=$("#gcBox");if(!box)return;const pinta=d=>{i
     const m=$("#gcM");if(m)m.onchange=()=>chama({modo:m.value});const gu=$("#gcU");if(gu)gu.onfocus=()=>gu.select()};
   try{pinta(await api("/crm/agenda-link"))}catch(e){box.innerHTML=`<p class="note">Não consegui carregar: ${esc(e.message)}</p>`}}
 
+/* ───────── MUSE DO DOUTOR: o Dr. Malcolm consulta e atualiza o CRM pelo WhatsApp ───────── */
+const drDe=()=>({ligado:false,numeros:[],...(((S.cfg.muse||{}).doutor)||{})});
+function drCard(){const d=drDe(),adm=isAdmin();const fmt=n=>{const l=String(n).replace(/^55/,"");return l.length>=10?`(${l.slice(0,2)}) ${l.slice(2,-4)}-${l.slice(-4)}`:n};
+  return`<div class="card" style="margin-top:14px" id="drBox"><div style="display:flex;align-items:center;gap:14px"><div style="flex:1"><h3>Muse do doutor</h3><div class="sub" style="margin:0">O Dr. Malcolm manda mensagem para o WhatsApp da clínica e a Muse consulta ou atualiza o CRM</div></div>${adm?`<div class="sw ${d.ligado?"on":""}" id="drSw" role="switch" aria-checked="${d.ligado}" aria-label="Ligar Muse do doutor" tabindex="0"></div>`:`<span class="pill" style="color:${d.ligado?"var(--ok)":"var(--mut)"}"><i></i>${d.ligado?"ligada":"desligada"}</span>`}</div>
+  <div class="form" style="margin-top:12px"><label>Números do doutor (até 5, separados por vírgula)<input id="drN" ${adm?"":"disabled"} value="${esc(d.numeros.map(fmt).join(", "))}" placeholder="(11) 98150-7047" inputmode="tel"></label></div>
+  <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px;margin-top:12px">${["Quem tenho amanhã?","Marca a Juliana Freitas quinta 15h na Vila Diva, botox","A Ana Souza fez lábios hoje, 1.800 no Pix","A Bia pagou 500 no cartão","Anota na ficha da Carla: alérgica a lidocaína","Contato novo: Paula, 11 98888-7777, harmonização","Quem está devendo?","Quem precisa de retorno?"].map(x=>`<div class="tpl" style="padding:10px 12px;font-size:12.5px">“${x}”</div>`).join("")}</div>
+  <p class="note" style="margin-top:10px">Só funciona a partir dos números acima, com o WhatsApp oficial ligado ao servidor. Consultas respondem na hora; para gravar qualquer coisa a Muse mostra um resumo e espera o doutor responder <b>SIM</b>. Nada é apagado pelo WhatsApp. Tudo fica no histórico da ficha como “Dr. Malcolm (WhatsApp)”.${adm?"":" Só o administrador muda esta configuração."}</p>
+  ${adm?`<div class="actions" style="justify-content:flex-end;margin-top:10px"><button class="btn btn-g btn-sm" id="drS">Salvar</button></div>`:""}</div>`}
+function bindDr(){const sw=$("#drSw");if(!sw)return;const f=()=>{sw.classList.toggle("on");sw.setAttribute("aria-checked",sw.classList.contains("on"))};sw.onclick=f;sw.onkeydown=e=>{if(e.key===" "||e.key==="Enter"){e.preventDefault();f()}};
+  $("#drS").onclick=async()=>{const nums=$("#drN").value.split(/[,;\n]/).map(x=>x.replace(/\D/g,"")).filter(Boolean);
+    if(nums.some(n=>n.length<10||n.length>13))return toast("Confira os números: cada um com DDD");if(nums.length>5)return toast("No máximo 5 números");
+    const lig=sw.classList.contains("on");if(lig&&!nums.length)return toast("Coloque o número do doutor para ligar");
+    await DB.putCfg({muse:{...(S.cfg.muse||{}),ligada:museOn(),doutor:{ligado:lig,numeros:nums}}});toast(lig?"Muse do doutor ligada":"Muse do doutor salva (desligada)");rMuse()}}
 /* ───────── TUTORIAL: passo a passo pelas abas, com "Entendi" e "Pular" ───────── */
 const TOUR=[
  ["painel","Painel","O resumo do dia: horários de hoje, quem precisa de resposta, retornos e vendas do mês. Comece o dia por aqui."],

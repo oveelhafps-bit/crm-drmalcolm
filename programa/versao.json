@@ -1,11 +1,11 @@
 {
- "versao": 9,
+ "versao": 10,
  "data": "2026-12-14",
- "notas": "Tutorial passo a passo de cada aba (abre na primeira vez e fica em Configurações).",
+ "notas": "Muse do doutor: configuração em Muse para o Dr. Malcolm atualizar o CRM pelo WhatsApp.",
  "arquivos": {
   "crm.js": {
-   "sha256": "10cca661291ae47e3aaf4f9dfc7b3e41a14f1d5933e6e7f7af07e9e4f991f583",
-   "tam": 162023
+   "sha256": "d5dcbdb8cbe06204d82fef77dad604005e34b7d0e5e1bde73bff3d14fe78752b",
+   "tam": 165146
   },
   "fonts/fonts.css": {
    "sha256": "7e0492afe1a8256767e000e664b44ac5c97cafb058f5773f0fccd5d45c2fcbe2",
@@ -32,8 +32,8 @@
    "tam": 13912
   },
   "index.html": {
-   "sha256": "8d04ed2109609420d6075d032a7eaff11e7e382d1e84b34bacf158c7835e272a",
-   "tam": 34108
+   "sha256": "e2fe4afe9f4ae3d5945de5cf16b0623a908e1dad1ce5620c46339cd22717b1f7",
+   "tam": 34110
   },
   "logo-ms.png": {
    "sha256": "7388a5c88b41fde3cf6e8f3ff9090aeb011b4509a66d655c1146fa1c6f11493a",
