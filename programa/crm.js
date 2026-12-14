@@ -69,7 +69,7 @@ async function api(path,body,method){
 const DB={
   async load(){
     if(MODE==="demo"){const d=LS.get("crm_demo_v2",null)||seed();if(!d.estoque)demoExtras(d);Object.assign(S,d);S.msgs=d.msgs||{};S.importacao=d.importacao||null;S.me=SESS.me;return}
-    const d=await api("/crm/dados");Object.assign(S,{contatos:d.contatos||[],agenda:d.agenda||[],estoque:d.estoque||[],cfg:d.cfg||{},users:d.users||[],me:d.me,whatsapp:!!d.whatsapp,waLigado:!!d.waLigado,ia:!!d.ia,importacao:d.importacao||null});DB.since=d.agora;
+    const d=await api("/crm/dados");Object.assign(S,{contatos:d.contatos||[],agenda:d.agenda||[],estoque:d.estoque||[],cfg:d.cfg||{},users:d.users||[],me:d.me,whatsapp:!!d.whatsapp,waLigado:!!d.waLigado,ia:!!d.ia,tg:d.tg||{token:false,ligados:0},importacao:d.importacao||null});DB.since=d.agora;
   },
   saveDemo(){if(MODE==="demo")LS.set("crm_demo_v2",{contatos:S.contatos,agenda:S.agenda,estoque:S.estoque,cfg:S.cfg,msgs:S.msgs,importacao:S.importacao})},
   async put(tipo,item){item.upd=now();const L=S[tipo];const i=L.findIndex(x=>x.id===item.id);i<0?L.unshift(item):(L[i]=item);
@@ -652,7 +652,7 @@ function rMuse(){const m=S.cfg.muse||{};const hoje=sod(now());const C=S.contatos
     <div>Não pede exames, documentos nem fotos íntimas</div>
     <div>Se a recepção responder (pelo CRM ou pelo celular), a Muse para naquela conversa</div></div>
     <p class="note" style="margin-top:12px">Ela já conhece os 20 tratamentos do app (como funciona, sessão, resultado, duração, cuidados e perguntas frequentes) e as duas unidades.</p></div></div>`;
-  bindHist();bindAuto();bindDr();bindWa();
+  bindHist();bindAuto();bindDr();bindWa();bindTg();
   $("#mSw").onclick=()=>{DB.putCfg({muse:{...m,ligada:!museOn()}});counts();rMuse();toast(museOn()?"Muse ligada":"Muse desligada")};
   $("#mExS").onclick=()=>{DB.putCfg({muse:{...m,ligada:museOn(),extras:$("#mEx").value}});toast("Informações salvas")};
   $("#mtC").onclick=()=>{MT=[];rMuse()};
@@ -943,16 +943,32 @@ function bindWa(){const b=$("#waGo");if(!b)return;b.onclick=async()=>{b.disabled
 /* ───────── MUSE DO DOUTOR: o Dr. Malcolm consulta e atualiza o CRM pelo WhatsApp ───────── */
 const drDe=()=>({ligado:false,numeros:[],...(((S.cfg.muse||{}).doutor)||{})});
 function drCard(){const d=drDe(),adm=isAdmin();const fmt=n=>{const l=String(n).replace(/^55/,"");return l.length>=10?`(${l.slice(0,2)}) ${l.slice(2,-4)}-${l.slice(-4)}`:n};
-  return`<div class="card" style="margin-top:14px" id="drBox"><div style="display:flex;align-items:center;gap:14px"><div style="flex:1"><h3>Muse do doutor</h3><div class="sub" style="margin:0">O Dr. Malcolm manda mensagem para o WhatsApp da clínica e a Muse consulta ou atualiza o CRM</div></div>${adm?`<div class="sw ${d.ligado?"on":""}" id="drSw" role="switch" aria-checked="${d.ligado}" aria-label="Ligar Muse do doutor" tabindex="0"></div>`:`<span class="pill" style="color:${d.ligado?"var(--ok)":"var(--mut)"}"><i></i>${d.ligado?"ligada":"desligada"}</span>`}</div>
-  <div class="form" style="margin-top:12px"><label>Números do doutor (até 5, separados por vírgula)<input id="drN" ${adm?"":"disabled"} value="${esc(d.numeros.map(fmt).join(", "))}" placeholder="(11) 98150-7047" inputmode="tel"></label></div>
+  return`<div class="card" style="margin-top:14px" id="drBox"><div style="display:flex;align-items:center;gap:14px"><div style="flex:1"><h3>Muse do doutor</h3><div class="sub" style="margin:0">O Dr. Malcolm manda mensagem para o robô do Telegram e a Muse consulta ou atualiza o CRM</div></div>${adm?`<div class="sw ${d.ligado?"on":""}" id="drSw" role="switch" aria-checked="${d.ligado}" aria-label="Ligar Muse do doutor" tabindex="0"></div>`:`<span class="pill" style="color:${d.ligado?"var(--ok)":"var(--mut)"}"><i></i>${d.ligado?"ligada":"desligada"}</span>`}</div>
+  <div class="form" style="margin-top:12px">${tgBloco()}<label style="margin-top:12px">WhatsApp do doutor (opcional, só se usar o WhatsApp oficial; até 5, separados por vírgula)<input id="drN" ${adm?"":"disabled"} value="${esc(d.numeros.map(fmt).join(", "))}" placeholder="(11) 98150-7047" inputmode="tel"></label></div>
   <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px;margin-top:12px">${["Quem tenho amanhã?","Marca a Juliana Freitas quinta 15h na Vila Diva, botox","A Ana Souza fez lábios hoje, 1.800 no Pix","A Bia pagou 500 no cartão","Anota na ficha da Carla: alérgica a lidocaína","Contato novo: Paula, 11 98888-7777, harmonização","Quem está devendo?","Quem precisa de retorno?"].map(x=>`<div class="tpl" style="padding:10px 12px;font-size:12.5px">“${x}”</div>`).join("")}</div>
-  <p class="note" style="margin-top:10px">Só funciona a partir dos números acima, com o WhatsApp oficial ligado ao servidor. Consultas respondem na hora; para gravar qualquer coisa a Muse mostra um resumo e espera o doutor responder <b>SIM</b>. Nada é apagado pelo WhatsApp. Tudo fica no histórico da ficha como “Dr. Malcolm (WhatsApp)”.${adm?"":" Só o administrador muda esta configuração."}</p>
+  <p class="note" style="margin-top:10px">Só funciona a partir dos aparelhos ligados acima. Consultas respondem na hora; para gravar qualquer coisa a Muse mostra um resumo e espera o doutor responder <b>SIM</b>. Nada é apagado por mensagem. Tudo fica no histórico da ficha como “Dr. Malcolm (Telegram)”.${adm?"":" Só o administrador muda esta configuração."}</p>
   ${adm?`<div class="actions" style="justify-content:flex-end;margin-top:10px"><button class="btn btn-g btn-sm" id="drS">Salvar</button></div>`:""}</div>`}
 function bindDr(){const sw=$("#drSw");if(!sw)return;const f=()=>{sw.classList.toggle("on");sw.setAttribute("aria-checked",sw.classList.contains("on"))};sw.onclick=f;sw.onkeydown=e=>{if(e.key===" "||e.key==="Enter"){e.preventDefault();f()}};
   $("#drS").onclick=async()=>{const nums=$("#drN").value.split(/[,;\n]/).map(x=>x.replace(/\D/g,"")).filter(Boolean);
     if(nums.some(n=>n.length<10||n.length>13))return toast("Confira os números: cada um com DDD");if(nums.length>5)return toast("No máximo 5 números");
-    const lig=sw.classList.contains("on");if(lig&&!nums.length)return toast("Coloque o número do doutor para ligar");
+    const lig=sw.classList.contains("on");if(lig&&!nums.length&&!(S.tg&&S.tg.ligados))return toast("Ligue o Telegram do doutor antes (botão acima)");
     await DB.putCfg({muse:{...(S.cfg.muse||{}),ligada:museOn(),doutor:{ligado:lig,numeros:nums}}});toast(lig?"Muse do doutor ligada":"Muse do doutor salva (desligada)");rMuse()}}
+/* Telegram do doutor: liga o robô e gera um link de uso único para o celular dele */
+let TGLINK="";
+function tgBloco(){if(MODE!=="server")return"";const t=S.tg||{},adm=isAdmin();
+  if(!t.token)return`<div class="tpl" style="padding:12px 14px;font-size:13px;line-height:1.55"><b>Telegram ainda não configurado.</b> Crie o robô no @BotFather (/newbot) e coloque o token na Cloudflare, em Variables and Secrets, com o nome <b>TG_TOKEN</b>. Depois atualize esta página.</div>`;
+  const lig=t.ligados>0;
+  return`<div class="tpl" style="padding:12px 14px;font-size:13px;line-height:1.55;display:grid;gap:10px">
+    <div><b style="color:${lig?"var(--ok)":"var(--warn)"}">${lig?"✓":"○"}</b> ${lig?`Telegram ligado: ${esc((t.nomes||[]).join(", "))}`:"Nenhum celular ligado ao robô ainda"}${t.bot?` <span style="color:var(--mut)">(@${esc(t.bot)})</span>`:""}</div>
+    ${TGLINK?`<div style="display:grid;gap:8px"><div>Abra este link <b>no celular do doutor</b> e toque em <b>Começar</b>. Vale por 1 hora e só uma vez.</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn btn-g btn-sm" style="text-decoration:none" href="${esc(TGLINK)}" target="_blank" rel="noopener">Abrir no Telegram</a><button class="btn btn-o btn-sm" id="tgCp">Copiar link</button></div></div>`:""}
+    ${adm?`<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ${lig?"btn-o":"btn-g"} btn-sm" id="tgGo">${TGLINK?"Gerar outro link":lig?"Ligar outro celular":"Ligar o Telegram"}</button>${lig?`<button class="btn btn-o btn-sm" id="tgOff">Desligar todos</button>`:""}</div>`:""}</div>`}
+function bindTg(){const g=$("#tgGo"),o=$("#tgOff"),c=$("#tgCp");
+  if(c)c.onclick=()=>{navigator.clipboard?.writeText(TGLINK).then(()=>toast("Link copiado. Mande para o celular do doutor"),()=>toast(TGLINK))};
+  if(g)g.onclick=async()=>{g.disabled=true;g.textContent="Ligando…";try{const r=await api("/crm/tg-ligar",{});TGLINK=r.link;S.tg={...S.tg,bot:r.bot};rMuse();toast("Link pronto: abra no celular do doutor")}catch(e){toast(e.message);g.disabled=false;g.textContent="Ligar o Telegram"}};
+  if(o)o.onclick=async()=>{if(!confirm("Desligar o Telegram? O doutor não vai mais conseguir mexer no CRM pelo robô até ligar de novo."))return;try{await api("/crm/tg-desligar",{});S.tg={...S.tg,ligados:0,nomes:[]};TGLINK="";rMuse();toast("Telegram desligado")}catch(e){toast(e.message)}}}
+async function tgAtualiza(){if(MODE!=="server"||!TGLINK)return;try{const t=await api("/crm/tg-status",{});if(t.ligados>(S.tg.ligados||0)){S.tg=t;TGLINK="";toast("Telegram do doutor ligado!");if(document.getElementById("drBox"))rMuse()}}catch{}}
+setInterval(tgAtualiza,5000);
 /* ───────── TUTORIAL: passo a passo pelas abas, com "Entendi" e "Pular" ───────── */
 const TOUR=[
  ["painel","Painel","O resumo do dia: horários de hoje, quem precisa de resposta, retornos e vendas do mês. Comece o dia por aqui."],

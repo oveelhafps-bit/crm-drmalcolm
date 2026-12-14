@@ -1,11 +1,11 @@
 {
- "versao": 11,
+ "versao": 12,
  "data": "2026-12-14",
- "notas": "WhatsApp oficial: botão Ligar o WhatsApp em Muse.",
+ "notas": "Muse do doutor pelo Telegram.",
  "arquivos": {
   "crm.js": {
-   "sha256": "e2819413d31af20b0dc5bf94594e97016054b8e9b624116a94c9da877a6c8911",
-   "tam": 166936
+   "sha256": "20c8da0cf49e5562da151a8d60314691779cc0d672b081a1c60aecc8c23ebca0",
+   "tam": 169710
   },
   "fonts/fonts.css": {
    "sha256": "7e0492afe1a8256767e000e664b44ac5c97cafb058f5773f0fccd5d45c2fcbe2",
@@ -32,7 +32,7 @@
    "tam": 13912
   },
   "index.html": {
-   "sha256": "e84b8853e3217db499d30d376c12e95c7d4d544a274ce43e9933e2e9f6334d46",
+   "sha256": "4aa191aaf75ff8f47089a83454185a0412da260523d7e1ff516c1b61a21776d3",
    "tam": 34110
   },
   "logo-ms.png": {
