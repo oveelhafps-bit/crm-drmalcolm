@@ -1,11 +1,11 @@
 {
- "versao": 13,
+ "versao": 14,
  "data": "2026-12-14",
- "notas": "Copiar o link do Telegram funciona no programa.",
+ "notas": "A Muse avisa o doutor sozinha no Telegram.",
  "arquivos": {
   "crm.js": {
-   "sha256": "9935683899f72733fce1eddd5a27f58e1edf4e0aa8757d56314d511da4709c2f",
-   "tam": 169928
+   "sha256": "b35340ae41f53b8230cf0e8b3cc62591e19e1adf3d6b993b6e67d2e677ccebda",
+   "tam": 171298
   },
   "fonts/fonts.css": {
    "sha256": "7e0492afe1a8256767e000e664b44ac5c97cafb058f5773f0fccd5d45c2fcbe2",
@@ -32,7 +32,7 @@
    "tam": 13912
   },
   "index.html": {
-   "sha256": "bde20b22c191ca9310947078c4321324900f29c97886f0ba6f953105e087ec52",
+   "sha256": "001139d7c048829f55df989b937ff940d919e0a462cc9d92d9723d1c8f565729",
    "tam": 34110
   },
   "logo-ms.png": {
