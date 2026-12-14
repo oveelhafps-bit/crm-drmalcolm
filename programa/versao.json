@@ -1,11 +1,11 @@
 {
- "versao": 5,
+ "versao": 6,
  "data": "2026-12-14",
- "notas": "Configurações: lista de procedimentos editável (acrescentar e tirar).",
+ "notas": "Estoque: lote vencido agora tem o botão Descartar, que registra a baixa como descarte.",
  "arquivos": {
   "crm.js": {
-   "sha256": "c2883a7ef47da295fb38a1fe6c65df699ba7b82a0c825c1efb09c43ca9ff9a38",
-   "tam": 152337
+   "sha256": "d3689b48a27a01a965b8d16fcf6f0a5920f5bc3d860a92518ae03b60cef87f41",
+   "tam": 152864
   },
   "fonts/fonts.css": {
    "sha256": "7e0492afe1a8256767e000e664b44ac5c97cafb058f5773f0fccd5d45c2fcbe2",
@@ -32,7 +32,7 @@
    "tam": 13912
   },
   "index.html": {
-   "sha256": "1fff26a3c2bea9a1fa6d718b82d4ad4a86390dc706af3ba01bf3ebf36a53884c",
+   "sha256": "07a44fbf1a84c8955c13deb86174a6e6b7be492284c76915ee4bf5b50cf88884",
    "tam": 33886
   },
   "logo-ms.png": {
