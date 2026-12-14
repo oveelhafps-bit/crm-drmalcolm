@@ -16,7 +16,7 @@ const telFmt=t=>{const d=digits(t);if(d.length===11)return`(${d.slice(0,2)}) ${d
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
 
 /* Endereço do servidor da clínica. Depois de publicar, coloque aqui para ninguém precisar digitar. */
-const SERVIDOR_PADRAO="";
+const SERVIDOR_PADRAO="https://servidor-drmalcolm.oveelhafps.workers.dev";
 const BLOQUEIO_MIN=15; // minutos sem uso até pedir a senha de novo
 
 /* ───────── listas da clínica ───────── */
