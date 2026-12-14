@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#0a0a0a">
 <title>CRM · Dr. Malcolm Spercel</title>
 <link rel="icon" href="logo-ms.png">
-<link rel="stylesheet" href="fonts/fonts.css?v=6">
+<link rel="stylesheet" href="fonts/fonts.css?v=7">
 <style>
 :root{
  --bg:#0a0a0a;--bg2:#111113;--bg3:#17171a;--card:rgba(255,255,255,.035);--card2:rgba(255,255,255,.06);
@@ -313,6 +313,9 @@ a{color:inherit}
  .fun-row{grid-template-columns:110px 1fr 34px}
  .dr-h h2{font-size:20px}
 }
+.login:not([hidden])~.modal,.login:not([hidden])~* .modal{z-index:80}
+body:has(#login:not([hidden])) .modal{z-index:80}
+body:has(#login:not([hidden])) .toast{z-index:90}
 </style>
 </head>
 <body>
@@ -330,7 +333,7 @@ a{color:inherit}
     <button class="btn btn-g" id="lgGo">Entrar</button>
     <p class="note" id="lgErr" style="color:var(--bad);margin-top:10px"></p>
     <div class="lg-seg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>Conexão segura · senha cifrada · bloqueio automático após 15 min sem uso</div>
-    <div class="lg-links"><span class="alt" id="lgSrv" hidden>Trocar servidor</span><span class="alt" id="lgDemo">Ver demonstração (dados fictícios)</span></div>
+    <div class="lg-links"><span class="alt" id="lgSrv" hidden>Trocar servidor</span><span class="alt" id="lgPrim">Primeiro acesso</span><span class="alt" id="lgDemo">Ver demonstração (dados fictícios)</span></div>
   </div>
 </div>
 
@@ -388,6 +391,6 @@ a{color:inherit}
 <aside class="drawer" id="drawer"></aside>
 <div class="modal" id="modal"><div class="mbox" id="mbox"></div></div>
 <div class="toast" id="toast"></div>
-<script src="crm.js?v=6"></script>
+<script src="crm.js?v=7"></script>
 </body>
 </html>

@@ -681,6 +681,27 @@ function showLogin(){$("#login").hidden=false;const api0=LS.get("crm_api","")||S
       if(!r.ok)throw new Error(d.erro||"Não foi possível entrar");LS.set("crm_api",api);LS.set("crm_email",email);LS.set("crm_sess",{mode:"server",api,token:d.token,me:d.me});location.reload()}
     catch(e){$("#lgErr").textContent=/fetch|network|Failed/i.test(e.message)?"Sem conexão com o servidor. Confira a internet e o endereço.":e.message;$("#lgPass").value="";$("#lgPass").focus()}
     finally{$("#lgGo").disabled=false;$("#lgGo").textContent="Entrar"}};
+  // Primeiro acesso: cria o login do administrador com o código de instalação (o ADMIN_TOKEN do servidor)
+  $("#lgPrim").onclick=()=>{modal(`<h3>Primeiro acesso</h3><p class="muted" style="margin:-8px 0 14px">Crie o login do administrador. Use o código de instalação que recebeu de quem montou o CRM.</p><div class="form">
+    <label>Endereço do servidor<input id="pmApi" value="${esc($("#lgApi").value)}" placeholder="https://…workers.dev" autocomplete="off" spellcheck="false"></label>
+    <label>Código de instalação<input id="pmTok" autocomplete="off" spellcheck="false"></label>
+    <label>Nome<input id="pmNome" value="Dr. Malcolm" autocomplete="name"></label>
+    <label>E-mail<input id="pmEmail" type="email" autocomplete="username" spellcheck="false"></label>
+    <div class="f2"><label>Senha<input id="pmS1" type="password" autocomplete="new-password"></label><label>Repita a senha<input id="pmS2" type="password" autocomplete="new-password"></label></div></div>
+    <p class="note" style="margin-top:8px">A senha precisa ter pelo menos 8 caracteres, com letras e números. Só quem cria sabe a senha.</p>
+    <p class="note" id="pmErr" style="color:var(--bad)"></p>
+    <div class="mfoot"><button class="btn btn-o" data-close>Cancelar</button><button class="btn btn-g" id="pmGo">Criar e entrar</button></div>`,()=>{
+    $("#pmGo").onclick=async()=>{const api=$("#pmApi").value.trim().replace(/\/$/,""),email=$("#pmEmail").value.trim(),s1=$("#pmS1").value,err=t=>$("#pmErr").textContent=t;err("");
+      if(!/^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1))/.test(api))return err("Digite o endereço do servidor (começa com https://)");
+      if(!$("#pmTok").value.trim()||!$("#pmNome").value.trim()||!email)return err("Preencha todos os campos");
+      if(s1!==$("#pmS2").value)return err("As duas senhas não são iguais");
+      $("#pmGo").disabled=true;$("#pmGo").textContent="Criando…";
+      try{const post=(p,b)=>fetch(api+p,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(b)}).then(async r=>{const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.erro||"Não foi possível");return d});
+        await post("/crm/setup",{token:$("#pmTok").value.trim(),nome:$("#pmNome").value.trim(),email,senha:s1});
+        const d=await post("/crm/entrar",{email,senha:s1});
+        LS.set("crm_api",api);LS.set("crm_email",email);LS.set("crm_sess",{mode:"server",api,token:d.token,me:d.me});location.reload()}
+      catch(e){err(e.message==="Token inválido"?"Código de instalação incorreto":/fetch|network|Failed/i.test(e.message)?"Sem conexão com o servidor. Confira a internet e o endereço.":e.message)}
+      finally{$("#pmGo").disabled=false;$("#pmGo").textContent="Criar e entrar"}}})};
   $("#lgGo").onclick=go;$("#lgPass").onkeydown=e=>{if(e.key==="Enter")go()};$("#lgUser").onkeydown=e=>{if(e.key==="Enter")$("#lgPass").focus()}}
 
 /* sair: no servidor o token é cancelado na hora */

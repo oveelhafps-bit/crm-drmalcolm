@@ -1,11 +1,11 @@
 {
- "versao": 6,
+ "versao": 7,
  "data": "2026-12-14",
- "notas": "Estoque: lote vencido agora tem o botão Descartar, que registra a baixa como descarte.",
+ "notas": "Tela de Primeiro acesso para criar o login do administrador.",
  "arquivos": {
   "crm.js": {
-   "sha256": "d3689b48a27a01a965b8d16fcf6f0a5920f5bc3d860a92518ae03b60cef87f41",
-   "tam": 152864
+   "sha256": "29d0db664cd75567e0e422be488a43233bbc5b029c722585ec4d6f92eec87ae1",
+   "tam": 155623
   },
   "fonts/fonts.css": {
    "sha256": "7e0492afe1a8256767e000e664b44ac5c97cafb058f5773f0fccd5d45c2fcbe2",
@@ -32,8 +32,8 @@
    "tam": 13912
   },
   "index.html": {
-   "sha256": "07a44fbf1a84c8955c13deb86174a6e6b7be492284c76915ee4bf5b50cf88884",
-   "tam": 33886
+   "sha256": "79f3669832e896d6f381f2adc0e19e545c287ae99b825c0d550ab03b956f80ea",
+   "tam": 34108
   },
   "logo-ms.png": {
    "sha256": "7388a5c88b41fde3cf6e8f3ff9090aeb011b4509a66d655c1146fa1c6f11493a",
