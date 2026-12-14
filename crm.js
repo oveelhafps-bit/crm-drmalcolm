@@ -32,7 +32,11 @@ ETP.historico={id:"historico",n:"Contato antigo",c:"#8a8478"}; // veio do histó
 const ORIGENS={app:"App",instagram:"Instagram",indicacao:"Indicação",whatsapp:"WhatsApp direto",site:"Site",google:"Google",outro:"Outro"};
 const ORIG_CLS={app:"p-app",instagram:"p-ig",indicacao:"p-ind",whatsapp:"p-wa",site:"p-site",google:"p-site",outro:"p-out"};
 const RECURSOS={site:"Site",simulador:"Simulador IA",quiz:"Quiz",protocolo:"Meu protocolo",muse:"Muse",tratamento:"Página de tratamento",resultados:"Resultados",vaga:"Vaga de última hora",clube:"Clube",vip:"Lista VIP",outro:"App"};
-const TRATS=["Injetáveis Premium®","Harmonização Facial","Toxina Botulínica","Protocolo de Lábios","Rinomodelação","Peeling Químico","Rejuvenescimento de Pele","Bioestimulador de Colágeno","Harmonização Glútea","POWER GLÚTEO","Escleroterapia","Enzimas Localizadas","Protocolos de Emagrecimento","Nutracêuticos Prescritos","Tratamento Capilar","POWER MÚSCULO","Protocolo Anticatabólico","Performance e Vitalidade","Harmonização Íntima Masculina","Harmonização Íntima Feminina","Avaliação"];
+const TRATS_PADRAO=["Injetáveis Premium®","Harmonização Facial","Toxina Botulínica","Protocolo de Lábios","Rinomodelação","Peeling Químico","Rejuvenescimento de Pele","Bioestimulador de Colágeno","Harmonização Glútea","POWER GLÚTEO","Escleroterapia","Enzimas Localizadas","Protocolos de Emagrecimento","Nutracêuticos Prescritos","Tratamento Capilar","POWER MÚSCULO","Protocolo Anticatabólico","Performance e Vitalidade","Harmonização Íntima Masculina","Harmonização Íntima Feminina","Avaliação"];
+// lista em uso: os originais (menos os que a clínica escondeu) + os que a clínica acrescentou em Configurações
+const TRATS=[...TRATS_PADRAO];
+function syncTrats(){const x=(S.cfg||{}).trats||{},fora=new Set(x.ocultos||[]);TRATS.length=0;
+  TRATS.push(...TRATS_PADRAO.filter(t=>t==="Avaliação"||!fora.has(t)),...(x.extras||[]).filter(t=>!TRATS_PADRAO.includes(t)))}
 const UNIDADES=["Vila Formosa","Vila Diva"];
 const MOTIVOS=["Preço","Sem retorno","Escolheu outra clínica","Não era o momento","Distância","Contraindicação","Outro"];
 const STATUS_AG={agendado:"Agendado",confirmado:"Confirmado",compareceu:"Compareceu",faltou:"Faltou",cancelado:"Cancelado"};
@@ -72,7 +76,7 @@ const DB={
     if(MODE==="demo")return DB.saveDemo();
     try{await api("/crm/salvar",{tipo,item})}catch(e){toast("Não foi possível salvar no servidor: "+e.message)}},
   async del(tipo,id){S[tipo]=S[tipo].filter(x=>x.id!==id);if(MODE==="demo")return DB.saveDemo();try{await api("/crm/apagar",{tipo,id})}catch(e){toast("Erro ao apagar: "+e.message)}},
-  async putCfg(c){S.cfg={...S.cfg,...c};if(MODE==="demo")return DB.saveDemo();try{await api("/crm/config",S.cfg)}catch(e){toast("Erro: "+e.message)}},
+  async putCfg(c){S.cfg={...S.cfg,...c};syncTrats();if(MODE==="demo")return DB.saveDemo();try{await api("/crm/config",S.cfg)}catch(e){toast("Erro: "+e.message)}},
   async poll(){if(MODE!=="server")return;try{const d=await api("/crm/dados?desde="+(DB.since||0));DB.since=d.agora;let novos=0;if(d.importacao)S.importacao=d.importacao;
     for(const t of["contatos","agenda","estoque"])for(const it of d[t]||[]){const i=S[t].findIndex(x=>x.id===it.id);if(it.apagado){if(i>=0)S[t].splice(i,1);continue}if(i<0){S[t].unshift(it);if(t==="contatos"&&it.origem==="app"&&!it.visto)novos++}else if((it.upd||0)>(S[t][i].upd||0))S[t][i]=it}
     if(novos){toast(`✦ ${novos} novo${novos>1?"s":""} lead${novos>1?"s":""} do app`);ping();avisoPC("Novo lead do app",`${novos} pessoa${novos>1?"s":""} chamou pelo app`)}
@@ -142,7 +146,7 @@ let VIEW="painel";
 const TITLES={painel:["Painel","Visão geral da clínica hoje"],funil:["Funil de vendas","Arraste os cards para mudar a etapa"],leads:["Leads do app e do site","Pessoas que chamaram pelo app ou pelo site — responda rápido"],conversas:["Conversas","WhatsApp da clínica: a Muse responde e chama você quando precisa"],muse:["Muse","A assistente com IA do WhatsApp da clínica"],pacientes:["Pacientes","Todos os contatos e históricos"],agenda:["Agenda","Avaliações e procedimentos por unidade"],retornos:["Retornos","Quem chamar hoje para voltar"],mensagens:["Mensagens prontas","Textos para o WhatsApp com o nome do paciente"],financeiro:["Financeiro","Pagamentos, orçamentos e pacotes"],estoque:["Estoque","Lotes, validades e em quem cada produto foi usado"],relatorios:["Relatórios","De onde vêm as vendas"],config:["Configurações","Equipe, prazos e dados"]};
 function go(v){VIEW=v;$$(".nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));$$(".view").forEach(x=>x.classList.toggle("on",x.id==="v-"+v));
   const[t,s]=TITLES[v];$("#vTitle").firstChild.textContent=t;$("#vSub").textContent=s;$("#side").classList.remove("open");if(!DR.id)$("#scrim").classList.remove("on");if(location.hash!=="#"+v)history.replaceState(null,"","#"+v);render();$(".content").scrollTop=0}
-function render(){counts();({painel:rPainel,funil:rFunil,leads:rLeads,conversas:rConversas,muse:rMuse,pacientes:rPacientes,agenda:rAgenda,retornos:rRetornos,mensagens:rMsgs,financeiro:rFin,estoque:rEstoque,relatorios:rRel,config:rConfig})[VIEW]()}
+function render(){syncTrats();counts();({painel:rPainel,funil:rFunil,leads:rLeads,conversas:rConversas,muse:rMuse,pacientes:rPacientes,agenda:rAgenda,retornos:rRetornos,mensagens:rMsgs,financeiro:rFin,estoque:rEstoque,relatorios:rRel,config:rConfig})[VIEW]()}
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove("on"),2800)}
 const byC=id=>S.contatos.find(c=>c.id===id);
 const isAdmin=()=>MODE==="demo"||S.me?.papel==="admin";
@@ -301,7 +305,7 @@ function drawContato(){const c=byC(DR.id);if(!c)return closeDrawer();const i=ETA
     <div class="f2"><label>WhatsApp<input id="fTel" inputmode="tel" value="${esc(telFmt(c.tel))}" placeholder="(11) 90000-0000"></label><label>Nascimento<input id="fNasc" type="date" value="${esc(c.nasc||"")}"></label></div>
     <label>E-mail<input id="fEmail" type="email" value="${esc(c.email||"")}"></label>
     <div class="f2"><label>Unidade<select id="fUni">${UNIDADES.map(u=>`<option ${c.unidade===u?"selected":""}>${u}</option>`).join("")}</select></label><label>Origem<select id="fOrig">${Object.entries(ORIGENS).map(([k,v])=>`<option value="${k}" ${c.origem===k?"selected":""}>${v}</option>`).join("")}</select></label></div>
-    <div class="f2"><label>Interesse<select id="fInt">${TRATS.map(t=>`<option ${c.interesse===t?"selected":""}>${t}</option>`).join("")}</select></label><label>Valor estimado (R$)<input id="fVal" inputmode="numeric" value="${esc(c.valor||"")}"></label></div>
+    <div class="f2"><label>Interesse<select id="fInt">${[...new Set([...TRATS,c.interesse].filter(Boolean))].map(t=>`<option ${c.interesse===t?"selected":""}>${t}</option>`).join("")}</select></label><label>Valor estimado (R$)<input id="fVal" inputmode="numeric" value="${esc(c.valor||"")}"></label></div>
     <label>Indicado por<input id="fInd" value="${esc(c.indicadoPor||"")}"></label>
     <label style="display:flex;gap:10px;align-items:center;color:var(--txt)"><input type="checkbox" id="fLgpd" ${c.lgpd?"checked":""} style="width:18px;height:18px"> Autorizou contato pelo WhatsApp (LGPD)</label>
     <label style="display:flex;gap:10px;align-items:center;color:var(--txt)"><input type="checkbox" id="fSemAuto" ${c.semAuto?"checked":""} style="width:18px;height:18px"> Não enviar mensagens automáticas da Muse para este paciente</label>
@@ -472,6 +476,11 @@ function rConfig(){const RD=cfg("retorno");const admin=MODE==="demo"||S.me?.pape
   <div class="card" style="margin-top:14px"><h3>Prazos de retorno</h3><div class="sub">Quantos dias depois do procedimento o CRM avisa para chamar o paciente · <b style="color:var(--warn)">confirmar com o Dr. Malcolm</b></div>
     <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px">${TRATS.filter(t=>t!=="Avaliação").map(t=>`<label class="form" style="display:grid;grid-template-columns:1fr 78px;align-items:center;gap:8px;font-size:12.5px;color:var(--txt)">${esc(t)}<input data-rd="${esc(t)}" inputmode="numeric" value="${RD[t]||""}" placeholder="—" style="height:36px;text-align:center"></label>`).join("")}</div>
     <div style="display:flex;justify-content:flex-end;margin-top:14px"><button class="btn btn-g btn-sm" id="rdSave">Salvar prazos</button></div></div>
+  <div class="card" style="margin-top:14px" id="prBox"><h3>Procedimentos</h3><div class="sub">A lista que aparece no funil, na agenda, na ficha e nos relatórios. Acrescente os que faltam ou tire os que a clínica não faz</div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px">${TRATS.filter(t=>t!=="Avaliação").map(t=>`<span class="chip on" style="cursor:default;display:inline-flex;align-items:center;gap:8px;padding-right:6px">${esc(t)}<button data-prx="${esc(t)}" title="Tirar ${esc(t)} da lista" aria-label="Tirar ${esc(t)} da lista" style="width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:rgba(0,0,0,.25);color:inherit;font-size:14px;line-height:1">×</button></span>`).join("")}</div>
+    <div class="form" style="margin-top:14px"><div class="f2"><label>Novo procedimento<input id="prN" maxlength="60" placeholder="Ex.: Fios de PDO"></label><label>Retorno em quantos dias (opcional)<input id="prD" inputmode="numeric" placeholder="Ex.: 180"></label></div></div>
+    <div class="actions" style="justify-content:flex-end;margin-top:10px">${((S.cfg.trats||{}).ocultos||[]).length?`<button class="btn btn-o btn-sm" id="prRes">Trazer de volta os ${(S.cfg.trats.ocultos).length} que foram tirados</button>`:""}<button class="btn btn-g btn-sm" id="prAdd">Adicionar procedimento</button></div>
+    <p class="note" style="margin-top:10px">Tirar da lista não apaga nada: o que já foi registrado nas fichas continua lá com o nome antigo. Para a Muse falar de um procedimento novo, descreva-o em Muse → Informações extras.</p></div>
   ${gcalCard()}
   ${noPrograma()?`<div class="card" style="margin-top:14px"><h3>Programa</h3><div class="sub" id="progSub">${progTexto()}</div><div class="actions"><button class="btn btn-o btn-sm" id="progBusca">Procurar atualização agora</button></div></div>`:""}`;
   const on=(id,f)=>{const e=$("#"+id);if(e)e.onclick=f};
@@ -486,6 +495,14 @@ function rConfig(){const RD=cfg("retorno");const admin=MODE==="demo"||S.me?.pape
     if(r==="pronta")progFaixa(true);else toast(r==="em-dia"?"O CRM já está na versão mais nova":r==="precisa-instalador"?"Essa atualização precisa do instalador novo do programa":r==="recusada"?"Atualização recusada por segurança. Avise quem cuida do CRM":"Não consegui procurar agora. Confira a internet")});
   if(noPrograma()&&!progInfo.i)progInfo().then(()=>{const s=$("#progSub");if(s)s.textContent=progTexto()});
   bindGcal();
+  const trCfg=()=>({extras:[...((S.cfg.trats||{}).extras||[])],ocultos:[...((S.cfg.trats||{}).ocultos||[])]});
+  on("prAdd",async()=>{const n=$("#prN").value.replace(/\s+/g," ").trim();if(n.length<2)return toast("Digite o nome do procedimento");
+    const x=trCfg(),igual=t=>t.toLowerCase()===n.toLowerCase();if(TRATS.some(igual))return toast("Esse procedimento já está na lista");
+    const orig=TRATS_PADRAO.find(igual);if(orig)x.ocultos=x.ocultos.filter(t=>t!==orig);else{if(x.extras.length>=60)return toast("Limite de 60 procedimentos novos");x.extras.push(n)}
+    const d=+digits($("#prD").value);await DB.putCfg({trats:x,...(d?{retorno:{...cfg("retorno"),[orig||n]:d}}:{})});toast("Procedimento adicionado");rConfig()});
+  $$("[data-prx]").forEach(b=>b.onclick=async()=>{const n=b.dataset.prx;if(!confirm(`Tirar “${n}” da lista? O que já foi registrado continua nas fichas.`))return;
+    const x=trCfg();if(TRATS_PADRAO.includes(n)){if(!x.ocultos.includes(n))x.ocultos.push(n)}else x.extras=x.extras.filter(t=>t!==n);await DB.putCfg({trats:x});toast("Tirado da lista");rConfig()});
+  on("prRes",async()=>{const x=trCfg();x.ocultos=[];await DB.putCfg({trats:x});toast("Procedimentos de volta na lista");rConfig()});
   on("rdSave",()=>{const R={};$$("[data-rd]").forEach(i=>{const v=+digits(i.value);if(v)R[i.dataset.rd]=v});DB.putCfg({retorno:R});toast("Prazos salvos")});
   on("uAdd",async()=>{try{await api("/crm/usuarios",{nome:$("#uNome").value.trim(),email:$("#uEmail").value.trim(),senha:$("#uPass").value,papel:$("#uPapel").value});const d=await api("/crm/dados");S.users=d.users;toast("Pessoa adicionada");rConfig()}catch(e){toast(e.message)}});
   $$("[data-udel]").forEach(b=>b.onclick=async()=>{if(!confirm("Remover acesso de "+b.dataset.udel+"?"))return;try{await api("/crm/usuarios",{email:b.dataset.udel,remover:true});S.users=S.users.filter(u=>u.email!==b.dataset.udel);rConfig()}catch(e){toast(e.message)}});

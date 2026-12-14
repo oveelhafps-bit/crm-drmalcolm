@@ -1,11 +1,11 @@
 {
- "versao": 4,
+ "versao": 5,
  "data": "2026-12-14",
- "notas": "Corrige as telas Financeiro e Estoque, que apareciam vazias depois da atualização.",
+ "notas": "Configurações: lista de procedimentos editável (acrescentar e tirar).",
  "arquivos": {
   "crm.js": {
-   "sha256": "bbfbde7affee3302c71f1a2147831f99efec07f60a10a41beb16ed890dfe0024",
-   "tam": 149083
+   "sha256": "c2883a7ef47da295fb38a1fe6c65df699ba7b82a0c825c1efb09c43ca9ff9a38",
+   "tam": 152337
   },
   "fonts/fonts.css": {
    "sha256": "7e0492afe1a8256767e000e664b44ac5c97cafb058f5773f0fccd5d45c2fcbe2",
@@ -32,7 +32,7 @@
    "tam": 13912
   },
   "index.html": {
-   "sha256": "90bed2cd2dc4abfd7ecabbdf0c505d0a4522405a410990c1a1d4c0718a9e707b",
+   "sha256": "1fff26a3c2bea9a1fa6d718b82d4ad4a86390dc706af3ba01bf3ebf36a53884c",
    "tam": 33886
   },
   "logo-ms.png": {
