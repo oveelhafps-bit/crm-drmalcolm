@@ -476,6 +476,7 @@ function rConfig(){const RD=cfg("retorno");const admin=MODE==="demo"||S.me?.pape
   <div class="card" style="margin-top:14px"><h3>Prazos de retorno</h3><div class="sub">Quantos dias depois do procedimento o CRM avisa para chamar o paciente · <b style="color:var(--warn)">confirmar com o Dr. Malcolm</b></div>
     <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px">${TRATS.filter(t=>t!=="Avaliação").map(t=>`<label class="form" style="display:grid;grid-template-columns:1fr 78px;align-items:center;gap:8px;font-size:12.5px;color:var(--txt)">${esc(t)}<input data-rd="${esc(t)}" inputmode="numeric" value="${RD[t]||""}" placeholder="—" style="height:36px;text-align:center"></label>`).join("")}</div>
     <div style="display:flex;justify-content:flex-end;margin-top:14px"><button class="btn btn-g btn-sm" id="rdSave">Salvar prazos</button></div></div>
+  <div class="card" style="margin-top:14px"><h3>Tutorial</h3><div class="sub">O passo a passo de cada aba, para quem está começando</div><div class="actions"><button class="btn btn-g btn-sm" id="tuBtn">Ver o tutorial</button></div></div>
   <div class="card" style="margin-top:14px" id="prBox"><h3>Procedimentos</h3><div class="sub">A lista que aparece no funil, na agenda, na ficha e nos relatórios. Acrescente os que faltam ou tire os que a clínica não faz</div>
     <div style="display:flex;flex-wrap:wrap;gap:8px">${TRATS.filter(t=>t!=="Avaliação").map(t=>`<span class="chip on" style="cursor:default;display:inline-flex;align-items:center;gap:8px;padding-right:6px">${esc(t)}<button data-prx="${esc(t)}" title="Tirar ${esc(t)} da lista" aria-label="Tirar ${esc(t)} da lista" style="width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:rgba(0,0,0,.25);color:inherit;font-size:14px;line-height:1">×</button></span>`).join("")}</div>
     <div class="form" style="margin-top:14px"><div class="f2"><label>Novo procedimento<input id="prN" maxlength="60" placeholder="Ex.: Fios de PDO"></label><label>Retorno em quantos dias (opcional)<input id="prD" inputmode="numeric" placeholder="Ex.: 180"></label></div></div>
@@ -494,7 +495,7 @@ function rConfig(){const RD=cfg("retorno");const admin=MODE==="demo"||S.me?.pape
     const r=i?.ultima?.resultado;
     if(r==="pronta")progFaixa(true);else toast(r==="em-dia"?"O CRM já está na versão mais nova":r==="precisa-instalador"?"Essa atualização precisa do instalador novo do programa":r==="recusada"?"Atualização recusada por segurança. Avise quem cuida do CRM":"Não consegui procurar agora. Confira a internet")});
   if(noPrograma()&&!progInfo.i)progInfo().then(()=>{const s=$("#progSub");if(s)s.textContent=progTexto()});
-  bindGcal();
+  bindGcal();on("tuBtn",()=>tourAbrir());
   const trCfg=()=>({extras:[...((S.cfg.trats||{}).extras||[])],ocultos:[...((S.cfg.trats||{}).ocultos||[])]});
   on("prAdd",async()=>{const n=$("#prN").value.replace(/\s+/g," ").trim();if(n.length<2)return toast("Digite o nome do procedimento");
     const x=trCfg(),igual=t=>t.toLowerCase()===n.toLowerCase();if(TRATS.some(igual))return toast("Esse procedimento já está na lista");
@@ -929,6 +930,56 @@ async function bindGcal(){const box=$("#gcBox");if(!box)return;const pinta=d=>{i
     const m=$("#gcM");if(m)m.onchange=()=>chama({modo:m.value});const gu=$("#gcU");if(gu)gu.onfocus=()=>gu.select()};
   try{pinta(await api("/crm/agenda-link"))}catch(e){box.innerHTML=`<p class="note">Não consegui carregar: ${esc(e.message)}</p>`}}
 
+/* ───────── TUTORIAL: passo a passo pelas abas, com "Entendi" e "Pular" ───────── */
+const TOUR=[
+ ["painel","Painel","O resumo do dia: horários de hoje, quem precisa de resposta, retornos e vendas do mês. Comece o dia por aqui."],
+ ["#newBtn","Botão Novo","Cadastra um contato novo: nome, WhatsApp e o que a pessoa procura. Ele entra no Funil de vendas."],
+ ["#q","Busca","Digite um nome ou telefone para achar a ficha de qualquer paciente na hora."],
+ ["funil","Funil de vendas","Cada contato é um cartão. Arraste de coluna conforme avança: novo, em conversa, agendado, compareceu e fechado."],
+ ["leads","Leads do app e do site","Quem tocou em WhatsApp no app ou no site aparece aqui sozinho, com o que estava olhando e um código."],
+ ["conversas","Conversas","O WhatsApp da clínica. A Muse responde e chama a equipe quando precisa. Clique em Assumir para responder você."],
+ ["pacientes","Pacientes","Todas as fichas. Abrindo uma ficha você vê histórico, procedimentos, financeiro, fotos e dados."],
+ ["agenda","Agenda","Os horários da semana nas duas unidades. Clique num espaço vazio para marcar e num horário para confirmar ou remarcar."],
+ ["retornos","Retornos","Quem já está na hora de voltar, como o retoque do botox. Um toque e a mensagem pronta abre no WhatsApp."],
+ ["financeiro","Financeiro","Recebido no mês, quem está em aberto, orçamentos e pacotes. Os pagamentos são lançados na ficha do paciente."],
+ ["estoque","Estoque","Cada lote com validade e quantidade. Dê baixa ao usar e o CRM lembra em qual paciente foi."],
+ ["relatorios","Relatórios","De onde vêm os pacientes, o que mais vende e quanto cada canal faturou."],
+ ["muse","Muse","A assistente do WhatsApp: liga e desliga, o que ela sabe e as mensagens automáticas, como confirmar consulta."],
+ ["config","Configurações","Equipe e senhas, procedimentos, prazos de retorno e a agenda no Google. Aqui também dá para ver este tutorial de novo."]];
+const tourChave=()=>"crm_tour_v1_"+(MODE==="demo"?"demo":(S.me?.email||S.me?.nome||"u"));
+let TR=null;
+function tourAbrir(){if(TR)return;closeModal();const cel=innerWidth<=860;
+  const o=document.createElement("div");o.id="tour";o.setAttribute("role","dialog");o.setAttribute("aria-modal","true");o.setAttribute("aria-labelledby","trT");
+  o.style.cssText="position:fixed;inset:0;z-index:95";
+  o.innerHTML=`<div id="trBack" style="position:absolute;inset:0"></div><div id="trSpot" style="position:fixed;border-radius:14px;box-shadow:0 0 0 3px var(--gold2),0 0 0 9999px rgba(0,0,0,.72);transition:all .35s var(--ease);pointer-events:none"></div>
+   <div id="trCard" style="position:fixed;width:min(330px,calc(100vw - 24px));background:#141317;border:1px solid var(--line2);border-radius:18px;padding:18px 18px 14px;box-shadow:0 24px 60px rgba(0,0,0,.7);transition:top .35s var(--ease),left .35s var(--ease)">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><span id="trN" style="font-size:12px;color:var(--gold3);font-weight:600"></span><div id="trDots" style="display:flex;gap:4px"></div></div>
+    <h3 id="trT" style="font-size:18px;margin:0 0 6px"></h3><p id="trP" style="color:var(--mut);font-size:13.5px;line-height:1.55;margin:0 0 14px"></p>
+    <div style="display:flex;gap:8px;align-items:center"><button class="btn btn-o btn-sm" id="trPular">Pular</button><span style="flex:1"></span><button class="btn btn-o btn-sm" id="trVolta">Voltar</button><button class="btn btn-g btn-sm" id="trOk">Entendi</button></div></div>`;
+  document.body.append(o);TR={i:0,cel,el:o};
+  $("#trDots").innerHTML=TOUR.map(()=>`<i style="width:6px;height:6px;border-radius:50%;background:var(--line2);display:block"></i>`).join("");
+  $("#trPular").onclick=()=>tourFim();$("#trOk").onclick=()=>TR.i<TOUR.length-1?tourIr(TR.i+1):tourFim(true);$("#trVolta").onclick=()=>TR.i&&tourIr(TR.i-1);
+  o.addEventListener("keydown",e=>{if(e.key==="Escape")tourFim();if(e.key==="ArrowRight")$("#trOk").click();if(e.key==="ArrowLeft")$("#trVolta").click()});
+  TR.onR=()=>tourPor();addEventListener("resize",TR.onR);tourIr(0)}
+function tourAlvo(k){return k.startsWith("#")?$(k):$(`.nav button[data-v="${k}"]`)}
+function tourIr(i){TR.i=i;const [k,t,p]=TOUR[i];
+  if(!k.startsWith("#"))go(k);
+  const precisaMenu=TR.cel&&!k.startsWith("#");$("#side").classList.toggle("open",precisaMenu);
+  $("#trN").textContent=`${i+1} de ${TOUR.length}`;$("#trT").textContent=t;$("#trP").textContent=p;
+  $$("#trDots i").forEach((d,j)=>d.style.background=j===i?"var(--gold2)":j<i?"var(--gold3)":"var(--line2)");
+  $("#trVolta").hidden=i===0;$("#trOk").textContent=i===TOUR.length-1?"Concluir":"Entendi";
+  const a=tourAlvo(k);if(a)a.scrollIntoView({block:"nearest"});
+  tourPor();setTimeout(tourPor,precisaMenu?430:60);$("#trOk").focus()}
+function tourPor(){if(!TR)return;const a=tourAlvo(TOUR[TR.i][0]),sp=$("#trSpot"),c=$("#trCard");
+  if(!a||!a.offsetParent){sp.style.cssText+=";left:50%;top:50%;width:0;height:0";c.style.left=(innerWidth-c.offsetWidth)/2+"px";c.style.top=(innerHeight-c.offsetHeight)/2+"px";return}
+  const r=a.getBoundingClientRect(),m=6;Object.assign(sp.style,{left:r.left-m+"px",top:r.top-m+"px",width:r.width+2*m+"px",height:r.height+2*m+"px"});
+  const cw=c.offsetWidth,ch=c.offsetHeight,W=innerWidth,H=innerHeight;let x,y;
+  if(r.right+16+cw<=W){x=r.right+16;y=r.top+r.height/2-ch/2}            // à direita do item
+  else if(r.bottom+14+ch<=H){x=r.left+r.width/2-cw/2;y=r.bottom+14}       // embaixo
+  else{x=r.left+r.width/2-cw/2;y=r.top-14-ch}                             // em cima
+  c.style.left=Math.max(12,Math.min(W-cw-12,x))+"px";c.style.top=Math.max(12,Math.min(H-ch-12,y))+"px"}
+function tourFim(ok){if(!TR)return;LS.set(tourChave(),Date.now());removeEventListener("resize",TR.onR);TR.el.remove();if(TR.cel)$("#side").classList.remove("open");
+  TR=null;go("painel");if(ok)toast("Pronto! O tutorial fica em Configurações se precisar de novo")}
 /* ── Programa do computador: mostra a versão em uso e avisa quando uma atualização chega ── */
 function noPrograma(){return location.protocol==="app:"}
 async function progInfo(acao){try{const r=await fetch("__programa/"+(acao||"info"),{method:acao?"POST":"GET"});if(r.ok)progInfo.i=await r.json()}catch(e){}return progInfo.i||null}
@@ -956,6 +1007,7 @@ if(noPrograma()){progInfo().then(()=>progFaixa());setInterval(()=>progInfo().the
   $("#meName").textContent=S.me?.nome||"Equipe";$("#meAv").textContent=ini(S.me?.nome);$("#meRole").textContent=MODE==="demo"?"Demonstração":S.me?.papel==="admin"?"Administrador":"Equipe";
   $("#modeBox").innerHTML=MODE==="demo"?`<b>Modo demonstração</b><br>Pacientes e valores fictícios, só neste navegador.`:`<b>● Ao vivo</b><br>Leads do app chegam sozinhos.`;
   const h=location.hash.slice(1);go(TITLES[h]?h:"painel");
+  if(!LS.get(tourChave(),0))setTimeout(tourAbrir,900);                // primeira vez: mostra o tutorial
   if(MODE==="server"){setInterval(DB.poll,8000);bloqueioAuto();try{if("Notification"in window&&Notification.permission==="default")Notification.requestPermission()}catch(e){}}
   $("#outBtn").onclick=()=>{if(MODE==="demo"||confirm("Sair do CRM?"))sair()};
 })();

@@ -1,11 +1,11 @@
 {
- "versao": 8,
+ "versao": 9,
  "data": "2026-12-14",
- "notas": "Endereço do servidor da clínica já preenchido no login.",
+ "notas": "Tutorial passo a passo de cada aba (abre na primeira vez e fica em Configurações).",
  "arquivos": {
   "crm.js": {
-   "sha256": "8ad2a2c8d2cde1a1fe0e9622ec8ce2df30b1b42950e8fcf9500388f9c72fcc64",
-   "tam": 155672
+   "sha256": "10cca661291ae47e3aaf4f9dfc7b3e41a14f1d5933e6e7f7af07e9e4f991f583",
+   "tam": 162023
   },
   "fonts/fonts.css": {
    "sha256": "7e0492afe1a8256767e000e664b44ac5c97cafb058f5773f0fccd5d45c2fcbe2",
@@ -32,7 +32,7 @@
    "tam": 13912
   },
   "index.html": {
-   "sha256": "2cf69abacfe36494c8e7e70a9804769102ca59f26fbaec39e391e5588e52e974",
+   "sha256": "8d04ed2109609420d6075d032a7eaff11e7e382d1e84b34bacf158c7835e272a",
    "tam": 34108
   },
   "logo-ms.png": {
