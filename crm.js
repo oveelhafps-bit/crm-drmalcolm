@@ -143,10 +143,10 @@ function seed(){
 
 /* ───────── interface geral ───────── */
 let VIEW="painel";
-const TITLES={painel:["Painel","Visão geral da clínica hoje"],funil:["Funil de vendas","Arraste os cards para mudar a etapa"],leads:["Leads do app e do site","Pessoas que chamaram pelo app ou pelo site — responda rápido"],conversas:["Conversas","WhatsApp da clínica: a Muse responde e chama você quando precisa"],muse:["Muse","A assistente com IA do WhatsApp da clínica"],pacientes:["Pacientes","Todos os contatos e históricos"],agenda:["Agenda","Avaliações e procedimentos por unidade"],retornos:["Retornos","Quem chamar hoje para voltar"],mensagens:["Mensagens prontas","Textos para o WhatsApp com o nome do paciente"],financeiro:["Financeiro","Pagamentos, orçamentos e pacotes"],estoque:["Estoque","Lotes, validades e em quem cada produto foi usado"],relatorios:["Relatórios","De onde vêm as vendas"],anuncios:["Anúncios","Google Ads da Drogaria Ita Farma: quanto custou e quantos contatos trouxe"],config:["Configurações","Equipe, prazos e dados"]};
+const TITLES={painel:["Painel","Visão geral da clínica hoje"],funil:["Funil de vendas","Arraste os cards para mudar a etapa"],leads:["Leads do app e do site","Pessoas que chamaram pelo app ou pelo site — responda rápido"],conversas:["Conversas","WhatsApp da clínica: a Muse responde e chama você quando precisa"],muse:["Muse","A assistente com IA do WhatsApp da clínica"],pacientes:["Pacientes","Todos os contatos e históricos"],agenda:["Agenda","Avaliações e procedimentos por unidade"],retornos:["Retornos","Quem chamar hoje para voltar"],mensagens:["Mensagens prontas","Textos para o WhatsApp com o nome do paciente"],financeiro:["Financeiro","Pagamentos, orçamentos e pacotes"],estoque:["Estoque","Lotes, validades e em quem cada produto foi usado"],relatorios:["Relatórios","De onde vêm as vendas"],config:["Configurações","Equipe, prazos e dados"]};
 function go(v){VIEW=v;$$(".nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));$$(".view").forEach(x=>x.classList.toggle("on",x.id==="v-"+v));
   const[t,s]=TITLES[v];$("#vTitle").firstChild.textContent=t;$("#vSub").textContent=s;$("#side").classList.remove("open");if(!DR.id)$("#scrim").classList.remove("on");if(location.hash!=="#"+v)history.replaceState(null,"","#"+v);render();$(".content").scrollTop=0}
-function render(){syncTrats();counts();({painel:rPainel,funil:rFunil,leads:rLeads,conversas:rConversas,muse:rMuse,pacientes:rPacientes,agenda:rAgenda,retornos:rRetornos,mensagens:rMsgs,financeiro:rFin,estoque:rEstoque,relatorios:rRel,anuncios:rAds,config:rConfig})[VIEW]()}
+function render(){syncTrats();counts();({painel:rPainel,funil:rFunil,leads:rLeads,conversas:rConversas,muse:rMuse,pacientes:rPacientes,agenda:rAgenda,retornos:rRetornos,mensagens:rMsgs,financeiro:rFin,estoque:rEstoque,relatorios:rRel,config:rConfig})[VIEW]()}
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove("on"),2800)}
 const byC=id=>S.contatos.find(c=>c.id===id);
 const isAdmin=()=>MODE==="demo"||S.me?.papel==="admin";
@@ -452,108 +452,6 @@ function rMsgs(){const M=cfg("msgs");const ex={nome:"Ana Paula",interesse:"Proto
 
 /* ───────── RELATÓRIOS ───────── */
 let REL=90;
-/* ───────── ANÚNCIOS (Google Ads) ─────────
-   Os números chegam uma vez por dia por um script gratuito que roda dentro do Google Ads e manda para o servidor.
-   Ninguém precisa digitar nada; o CRM só lê. */
-let ADS=null,ADSP=30,ADSCHAVE="",ADSCFG=false;
-const ADS_META={metaContatos:50,metaCPA:26,verbaSemanal:300};
-const adsMeta=()=>({...ADS_META,...(S.cfg.ads||{})});
-function adsDemo(){const L=[],hoje=new Date();for(let i=59;i>=0;i--){const d=new Date(hoje);d.setDate(d.getDate()-i);const iso=d.toISOString().slice(0,10),f=Math.min(1,(60-i)/21),dom=d.getDay()===0?.45:1;
-    const cl=Math.round((9+Math.sin(i)*3+5*f)*dom),cv=Math.max(0,Math.round(cl*(.05+.05*f)+(i%3===0?1:0)));
-    L.push({data:iso,campanha:"Pesquisa – Farmácia Grimaldi",impr:cl*14,cliques:cl,custo:+(cl*(2.9-.5*f)).toFixed(2),conv:cv,tipos:{"Ligação":Math.round(cv*.4),"WhatsApp":cv-Math.round(cv*.4)}});
-    const c2=Math.round((7+4*f)*dom),v2=Math.max(0,Math.round(c2*.08*f+(i%4===0?1:0)));L.push({data:iso,campanha:"PMax – Metas de loja",impr:c2*40,cliques:c2,custo:+(c2*1.15).toFixed(2),conv:v2,tipos:{"Rota até a loja":v2}})}
-  return{dias:L,termos:[["farmácia perto",64,148.2,9],["farmácia aberta domingo",41,96.1,7],["farmácia popular",38,77.4,6],["farmácia delivery",33,90.3,5],["drogaria jardim grimaldi",22,41.8,5],["aplicar injeção farmácia",14,30.9,3],["la roche posay",19,52.6,1],["fralda pampers",17,35.2,0]].map(([termo,cliques,custo,conv])=>({termo,cliques,custo,conv})),ultimo:Date.now()-3*36e5,chave:true,conta:"Drogaria Ita Farma (demonstração)"}}
-const ADS_SCRIPT=(url,chave)=>`// Envia as métricas do Google Ads para o CRM, uma vez por dia.
-// Onde colar: Google Ads > Ferramentas > Ações em massa > Scripts > botão + > Novo script.
-// Depois: Autorizar, Executar uma vez para testar e, em Frequência, escolher "Diariamente".
-// Só manda números de campanha (impressões, cliques, custo, conversões) e termos de pesquisa.
-var URL = "${url}/ads/receber";
-var CHAVE = "${chave}";
-
-function main() {
-  var dias = {}, it, r, k;
-  it = AdsApp.search("SELECT segments.date, campaign.name, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions FROM campaign WHERE segments.date DURING LAST_30_DAYS");
-  while (it.hasNext()) {
-    r = it.next(); k = r.segments.date + "|" + r.campaign.name;
-    dias[k] = { data: r.segments.date, campanha: r.campaign.name, impr: +r.metrics.impressions || 0, cliques: +r.metrics.clicks || 0,
-      custo: (+r.metrics.costMicros || 0) / 1e6, conv: +r.metrics.conversions || 0, tipos: {} };
-  }
-  it = AdsApp.search("SELECT segments.date, campaign.name, segments.conversion_action_name, metrics.conversions FROM campaign WHERE segments.date DURING LAST_30_DAYS AND metrics.conversions > 0");
-  while (it.hasNext()) {
-    r = it.next(); k = r.segments.date + "|" + r.campaign.name;
-    if (dias[k]) { var n = r.segments.conversionActionName; dias[k].tipos[n] = (dias[k].tipos[n] || 0) + (+r.metrics.conversions || 0); }
-  }
-  var termos = {};
-  try {
-    it = AdsApp.search("SELECT search_term_view.search_term, metrics.clicks, metrics.cost_micros, metrics.conversions FROM search_term_view WHERE segments.date DURING LAST_30_DAYS AND metrics.clicks > 0");
-    while (it.hasNext()) {
-      r = it.next(); var t = r.searchTermView.searchTerm; termos[t] = termos[t] || { termo: t, cliques: 0, custo: 0, conv: 0 };
-      termos[t].cliques += +r.metrics.clicks || 0; termos[t].custo += (+r.metrics.costMicros || 0) / 1e6; termos[t].conv += +r.metrics.conversions || 0;
-    }
-  } catch (e) { Logger.log("Termos de pesquisa: " + e); }
-  var lista = Object.keys(termos).map(function (k) { return termos[k]; }).sort(function (a, b) { return b.cliques - a.cliques; }).slice(0, 50);
-  var conta = AdsApp.currentAccount();
-  var resp = UrlFetchApp.fetch(URL, { method: "post", contentType: "application/json", headers: { "x-ads-chave": CHAVE }, muteHttpExceptions: true,
-    payload: JSON.stringify({ conta: conta.getName(), moeda: conta.getCurrencyCode(), dias: Object.keys(dias).map(function (k) { return dias[k]; }), termos: lista }) });
-  Logger.log("CRM respondeu " + resp.getResponseCode() + ": " + resp.getContentText());
-}
-`;
-async function adsCarrega(){if(MODE==="demo"){ADS=ADS||adsDemo();return}try{ADS=await api("/crm/ads",{})}catch(e){ADS={dias:[],termos:[],erro:e.message}}}
-function rAds(){const el=$("#v-anuncios");if(!ADS){el.innerHTML=`<div class="card empty">Carregando…</div>`;adsCarrega().then(()=>VIEW==="anuncios"&&rAds());return}
-  const M=adsMeta(),adm=isAdmin(),hoje=new Date(),iso=d=>d.toISOString().slice(0,10);
-  const de=new Date(hoje);de.setDate(de.getDate()-ADSP);const ini=iso(de);
-  const D=(ADS.dias||[]).filter(d=>d.data>ini);const soma=(L,k)=>L.reduce((s,x)=>s+(+x[k]||0),0);
-  const custo=soma(D,"custo"),cl=soma(D,"cliques"),im=soma(D,"impr"),cv=soma(D,"conv");
-  const cpc=cl?custo/cl:0,cpa=cv?custo/cv:0,ctr=im?100*cl/im:0;
-  const fator=ADSP/30.4,metaCv=Math.round(M.metaContatos*fator),verba=M.verbaSemanal*ADSP/7;
-  const temDados=(ADS.dias||[]).length>0;
-  const kp=(t,v,sub,cor)=>`<div class="card kpi"><span>${t}</span><b style="${cor?`color:${cor}`:""}">${v}</b><em>${sub}</em></div>`;
-  const ok=c=>c?"var(--ok)":"var(--warn)";
-  // por dia
-  const porDia={};D.forEach(d=>{const x=porDia[d.data]||(porDia[d.data]={custo:0,conv:0,cl:0});x.custo+=d.custo;x.conv+=d.conv;x.cl+=d.cliques});
-  const dias=[];for(let i=ADSP-1;i>=0;i--){const d=new Date(hoje);d.setDate(d.getDate()-i);const k=iso(d);dias.push({k,...(porDia[k]||{custo:0,conv:0,cl:0})})}
-  const W=1000,Hh=200,bw=W/dias.length,mxC=Math.max(1,...dias.map(d=>d.custo)),mxV=Math.max(1,...dias.map(d=>d.conv));
-  const passo=Math.ceil(dias.length/(innerWidth<600?4:8));
-  const svg=`<svg viewBox="0 0 ${W} ${Hh}" preserveAspectRatio="none" style="width:100%;height:200px;display:block;margin-top:10px" role="img" aria-label="Investimento e contatos por dia">
-    ${dias.map((d,i)=>{const h=(Hh-16)*d.custo/mxC;return`<rect x="${i*bw+bw*.15}" y="${Hh-h}" width="${bw*.7}" height="${Math.max(0,h)}" fill="var(--gold2)" opacity=".55"><title>${d.k.slice(8)}/${d.k.slice(5,7)}: ${brl(d.custo)} · ${Math.round(d.conv)} contatos</title></rect>`}).join("")}
-    <polyline fill="none" stroke="var(--ok)" stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round" points="${dias.map((d,i)=>`${i*bw+bw/2},${Hh-(Hh-16)*d.conv/mxV}`).join(" ")}"/></svg>
-    <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--mut);margin-top:6px">${dias.filter((d,i)=>i%passo===0).map(d=>`<span>${d.k.slice(8)}/${d.k.slice(5,7)}</span>`).join("")}</div>`;
-  // por campanha
-  const camp={};D.forEach(d=>{const x=camp[d.campanha]||(camp[d.campanha]={custo:0,cl:0,cv:0,im:0});x.custo+=d.custo;x.cl+=d.cliques;x.cv+=d.conv;x.im+=d.impr});
-  const tipos={};D.forEach(d=>Object.entries(d.tipos||{}).forEach(([k,v])=>tipos[k]=(tipos[k]||0)+v));
-  const tipoRows=Object.entries(tipos).sort((a,b)=>b[1]-a[1]);const mxT=Math.max(1,...tipoRows.map(r=>r[1]));
-  const T=(ADS.termos||[]).slice(0,12);
-  const ult=ADS.ultimo?new Date(ADS.ultimo).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"";
-  const config=adm?`<details class="card" id="adsCfg" style="margin-top:14px" ${!temDados||ADSCFG||ADSCHAVE?"open":""}><summary style="cursor:pointer;font-weight:600">${temDados?"Ligação com o Google Ads e metas":"Como ligar o Google Ads a esta tela"}</summary>
-    <div style="display:grid;gap:14px;margin-top:12px;font-size:13.5px;line-height:1.6">
-      ${MODE==="server"?`<ol style="margin:0;padding-left:20px;display:grid;gap:6px">
-        <li>Aperte <b>Gerar chave e script</b>. A chave aparece uma vez só, já dentro do script.</li>
-        <li>No Google Ads, vá em <b>Ferramentas → Ações em massa → Scripts</b>, clique em <b>+</b> e cole o script.</li>
-        <li>Clique em <b>Autorizar</b>, depois em <b>Executar</b>. Os números aparecem aqui em seguida.</li>
-        <li>Em <b>Frequência</b>, escolha <b>Diariamente</b>. Pronto: todo dia ele atualiza sozinho.</li></ol>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn btn-g btn-sm" id="adsK">${ADS.chave?"Gerar nova chave e script":"Gerar chave e script"}</button>${ADS.chave?`<span class="muted" style="font-size:12.5px">Já existe uma chave. Gerar outra desliga a antiga: troque no script também.</span>`:""}</div>
-      ${ADSCHAVE?`<label style="display:grid;gap:6px">Script para colar no Google Ads<textarea id="adsS" readonly style="height:180px;font-family:ui-monospace,monospace;font-size:12px">${esc(ADS_SCRIPT(SESS.api.replace(/\/$/,""),ADSCHAVE))}</textarea></label><div><button class="btn btn-o btn-sm" id="adsC">Copiar script</button></div>`:""}`:`<div class="muted">No modo demonstração os números são de exemplo. Com o servidor, esta parte mostra o script para colar no Google Ads.</div>`}
-      <div class="form"><div class="f2" style="grid-template-columns:repeat(3,1fr)"><label>Meta de contatos por mês<input id="adsM1" inputmode="numeric" value="${M.metaContatos}"></label><label>Custo máximo por contato (R$)<input id="adsM2" inputmode="decimal" value="${M.metaCPA}"></label><label>Verba por semana (R$)<input id="adsM3" inputmode="decimal" value="${M.verbaSemanal}"></label></div>
-      <div style="margin-top:10px"><button class="btn btn-g btn-sm" id="adsMs">Salvar metas</button></div></div></div></details>`:"";
-  el.innerHTML=`<div class="filters">${[7,30,90].map(d=>`<button class="chip ${ADSP===d?"on":""}" data-ap="${d}">${d} dias</button>`).join("")}${ult?`<span class="muted" style="margin-left:auto;font-size:12.5px">Atualizado em ${ult}${ADS.conta?" · "+esc(ADS.conta):""}</span>`:""}</div>
-  ${temDados?`<div class="grid kpis">
-    ${kp("Investido",brl(custo),`de ${brl(verba)} previstos no período`)}
-    ${kp("Contatos",String(Math.round(cv)),`meta ${metaCv} no período`,ok(cv>=metaCv))}
-    ${kp("Custo por contato",cv?brl(cpa):"—",`meta até ${brl(M.metaCPA)}`,cv?ok(cpa<=M.metaCPA):"")}
-    ${kp("Cliques",String(Math.round(cl)),`R$ ${cpc.toFixed(2).replace(".",",")} por clique · ${ctr.toFixed(1).replace(".",",")}% de quem viu clicou`)}</div>
-  <div class="card" style="margin-top:14px"><h3>Investimento e contatos por dia</h3><div class="sub"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--gold2);opacity:.55;vertical-align:middle"></span> investido &nbsp; <span style="display:inline-block;width:14px;height:2px;background:var(--ok);vertical-align:middle"></span> contatos (ligação, WhatsApp e rota)</div>${svg}</div>
-  <div class="grid row3" style="margin-top:14px;grid-template-columns:1.4fr 1fr">
-    <div class="card"><h3>Por campanha</h3><div style="overflow-x:auto"><table class="tbl" style="width:100%;font-size:13px;border-collapse:collapse"><thead><tr style="text-align:left;color:var(--mut)"><th style="padding:6px 4px">Campanha</th><th style="padding:6px 4px;text-align:right">Investido</th><th style="padding:6px 4px;text-align:right">Cliques</th><th style="padding:6px 4px;text-align:right">Contatos</th><th style="padding:6px 4px;text-align:right">Custo/contato</th></tr></thead>
-      <tbody>${Object.entries(camp).sort((a,b)=>b[1].custo-a[1].custo).map(([n,x])=>`<tr style="border-top:1px solid var(--line)"><td style="padding:8px 4px">${esc(n)}</td><td style="padding:8px 4px;text-align:right">${brl(x.custo)}</td><td style="padding:8px 4px;text-align:right">${Math.round(x.cl)}</td><td style="padding:8px 4px;text-align:right">${Math.round(x.cv)}</td><td style="padding:8px 4px;text-align:right;color:${x.cv?ok(x.custo/x.cv<=M.metaCPA):"var(--warn)"}">${x.cv?brl(x.custo/x.cv):"—"}</td></tr>`).join("")}</tbody></table></div></div>
-    <div class="card"><h3>Tipo de contato</h3><div class="hbars">${tipoRows.map(([k,v])=>`<div class="hb"><span>${esc(k)}</span><b>${Math.round(v)}</b><i style="--w:${100*v/mxT}%"></i></div>`).join("")||`<div class="empty">Sem contatos no período</div>`}</div></div></div>
-  <div class="card" style="margin-top:14px"><h3>O que as pessoas pesquisaram</h3><div class="sub">Últimos 30 dias. Termo com muito clique e nenhum contato é candidato a palavra negativa.</div><div style="overflow-x:auto"><table style="width:100%;font-size:13px;border-collapse:collapse"><thead><tr style="text-align:left;color:var(--mut)"><th style="padding:6px 4px">Pesquisa</th><th style="padding:6px 4px;text-align:right">Cliques</th><th style="padding:6px 4px;text-align:right">Custo</th><th style="padding:6px 4px;text-align:right">Contatos</th></tr></thead>
-    <tbody>${T.map(t=>`<tr style="border-top:1px solid var(--line)"><td style="padding:8px 4px">${esc(t.termo)}${t.cliques>=15&&!t.conv?` <span style="color:var(--warn);font-size:12px">· sem contato</span>`:""}</td><td style="padding:8px 4px;text-align:right">${Math.round(t.cliques)}</td><td style="padding:8px 4px;text-align:right">${brl(t.custo)}</td><td style="padding:8px 4px;text-align:right">${Math.round(t.conv)}</td></tr>`).join("")||`<tr><td colspan="4" class="empty">Sem termos ainda</td></tr>`}</tbody></table></div></div>`
-  :`<div class="card empty" style="text-align:left;line-height:1.6">Nenhum número do Google Ads chegou ainda.${adm?" Siga os passos abaixo quando a conta de anúncios estiver criada.":" Peça ao administrador para ligar o Google Ads."}${ADS.erro?`<br><span style="color:var(--warn)">${esc(ADS.erro)}</span>`:""}</div>`}
-  ${config}`;
-  $$("[data-ap]").forEach(b=>b.onclick=()=>{ADSP=+b.dataset.ap;rAds()});
-  const k=$("#adsK");if(k)k.onclick=async()=>{if(ADS.chave&&!confirm("Gerar uma chave nova? A antiga para de funcionar e o script no Google Ads precisa ser trocado."))return;try{const r=await api("/crm/ads-chave",{});ADSCHAVE=r.chave;ADS.chave=true;rAds();toast("Script pronto: copie e cole no Google Ads")}catch(e){toast(e.message)}};
-  const c=$("#adsC");if(c)c.onclick=async()=>{const t=$("#adsS");t.focus();t.select();let ok=false;try{ok=document.execCommand("copy")}catch{}if(!ok)try{await navigator.clipboard.writeText(t.value);ok=true}catch{}toast(ok?"Script copiado":"Selecione o texto e aperte Ctrl+C")};
-  const ms=$("#adsMs");if(ms)ms.onclick=async()=>{const n=v=>Math.max(0,+String(v).replace(/\./g,"").replace(",",".")||0);await DB.putCfg({ads:{metaContatos:Math.round(n($("#adsM1").value)),metaCPA:n($("#adsM2").value),verbaSemanal:n($("#adsM3").value)}});ADSCFG=true;toast("Metas salvas");rAds()}}
 function rRel(){const T=now(),de=T-REL*DAY;const C=S.contatos.filter(c=>c.criado>=de);const TR=S.contatos.flatMap(c=>(c.trats||[]).map(t=>({...t,c}))).filter(t=>t.data>=de);
   const fat=TR.reduce((s,t)=>s+(+t.valor||0),0);const pac=new Set(TR.map(t=>t.c.id)).size;const tk=pac?fat/pac:0;
   const ag=S.agenda.filter(a=>a.inicio>=de&&a.inicio<T&&a.status!=="cancelado");const comp=ag.length?Math.round(100*ag.filter(a=>a.status==="compareceu").length/ag.length):0;
