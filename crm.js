@@ -889,7 +889,8 @@ function fotosTab(c){const F=c.fotos||[];const grupo=(tipo,tit)=>{const L=F.filt
     <div class="muted" style="font-size:12.5px;margin-top:4px;line-height:1.5">${ok?`${esc(USO_FOTO[c.consentFotoUso]||USO_FOTO.prontuario)}${c.consentFotoEm?" · registrado em "+dia(c.consentFotoEm):""}${c.consentFotoPor?" por "+esc(c.consentFotoPor):""}${c.consentFotoComo?" · "+esc(c.consentFotoComo):""}`:"Sem autorização registrada, o CRM não guarda fotos de antes e depois. Peça o termo assinado e registre aqui."}</div>
     <div class="actions" style="margin-top:10px">${ok?`<button class="btn btn-o btn-sm" id="ftAut">Alterar autorização</button><button class="btn btn-o btn-x btn-sm" id="ftRev">Paciente retirou a autorização</button>`:`<button class="btn btn-g btn-sm" id="ftAut">Registrar autorização</button>`}<button class="btn btn-o btn-sm" data-fup="termo">Guardar foto do termo assinado</button></div></div>
   ${ok?`<div class="actions" style="margin-top:14px"><button class="btn btn-g btn-sm" data-fup="antes">Adicionar foto de antes</button><button class="btn btn-g btn-sm" data-fup="depois">Adicionar foto de depois</button></div>`:""}
-  ${grupo("antes","Antes")}${grupo("depois","Depois")}${grupo("termo","Termo de autorização")}
+  ${(F.some(f=>f.tipo==="plano")?grupo("plano","Marcações do procedimento"):"")}${grupo("antes","Antes")}${grupo("depois","Depois")}${grupo("termo","Termo de autorização")}
+  <p class="muted" style="font-size:12.5px;margin-top:14px">Para tirar a foto e marcar o procedimento em cima, use o app <b>Fotos</b> no celular: oveelhafps-bit.github.io/crm-drmalcolm/fotos</p>
   <input type="file" id="ftFile" accept="image/*" hidden>
   <p class="note" style="margin-top:14px">${MODE==="demo"?"Na demonstração as fotos ficam só neste navegador.":"As fotos ficam no servidor da clínica e só aparecem para quem está logado. Só o administrador apaga."} Para divulgar uma foto, confira antes se a autorização permite.</p>`}
 function bindFotos(c){
@@ -910,7 +911,7 @@ function modalAutFoto(c){modal(`<h3>Autorização de fotos</h3><p class="muted" 
   <div class="mfoot"><button class="btn btn-o" data-close>Cancelar</button><button class="btn btn-g" id="afGo">Registrar</button></div>`,()=>{
   $("#afGo").onclick=()=>{Object.assign(c,{consentFoto:true,consentFotoUso:$("#afU").value,consentFotoComo:$("#afC").value,consentFotoEm:now(),consentFotoPor:S.me?.nome||"Equipe"});
     addHist(c,"nota",`Autorização de fotos registrada: ${USO_FOTO[c.consentFotoUso]} (${c.consentFotoComo})`);closeModal();toast("Autorização registrada");drawContato()}})}
-function modalFoto(c,f){if(!f)return;modal(`<h3>${f.tipo==="termo"?"Termo de autorização":"Foto de "+f.tipo}</h3><p class="muted" style="margin:-8px 0 12px">${dia(f.t)}${f.trat?" · "+esc(f.trat):""}${f.by?" · guardada por "+esc(f.by):""}</p>
+function modalFoto(c,f){if(!f)return;modal(`<h3>${f.tipo==="termo"?"Termo de autorização":f.tipo==="plano"?"Marcação do procedimento":"Foto de "+f.tipo}</h3><p class="muted" style="margin:-8px 0 12px">${dia(f.t)}${f.trat?" · "+esc(f.trat):""}${f.by?" · guardada por "+esc(f.by):""}</p>
   <img id="mfI" alt="" style="width:100%;max-height:62vh;object-fit:contain;border-radius:12px;background:#000">
   <div class="mfoot" style="justify-content:space-between">${isAdmin()?`<button class="btn btn-o btn-x btn-sm" id="mfDel">Apagar foto</button>`:"<span></span>"}<button class="btn btn-o" data-close>Fechar</button></div>`,async()=>{
   try{$("#mfI").src=await fotoSrc(c,f)}catch(e){toast(e.message)}

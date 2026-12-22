@@ -1,11 +1,11 @@
 {
- "versao": 18,
- "data": "2026-12-17",
- "notas": "Aba Anúncios saiu do CRM da clínica (vai para o painel da farmácia).",
+ "versao": 19,
+ "data": "2026-12-22",
+ "notas": "Fotos: nova seção Marcações do procedimento, feitas pelo app Fotos no celular.",
  "arquivos": {
   "crm.js": {
-   "sha256": "e691c6095796d177d98821fc16feb7ba217b4498503678f64828208830a0b604",
-   "tam": 175302
+   "sha256": "468b7b4664aecae1e3bce9db7b721075aa248af24e8e1d8f3d7bca8fd1c7b679",
+   "tam": 175623
   },
   "fonts/fonts.css": {
    "sha256": "7e0492afe1a8256767e000e664b44ac5c97cafb058f5773f0fccd5d45c2fcbe2",
@@ -32,7 +32,7 @@
    "tam": 13912
   },
   "index.html": {
-   "sha256": "439aff61fe4112ea0b9338dd8123be40d83d53379d8b3b402f123d9224e93c5b",
+   "sha256": "e2f7b2f9cac24937fdd1fddeabef36e263cbb15183e99997804e373a3bf4117e",
    "tam": 34110
   },
   "logo-ms.png": {

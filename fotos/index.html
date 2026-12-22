@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src https://servidor-drmalcolm.oveelhafps.workers.dev http://localhost:8787; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Fotos · Dr. Malcolm Spercel</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0a0a0a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Fotos">
+<link rel="apple-touch-icon" href="icone-180.png">
+<link rel="icon" href="icone-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0a0a0a;--bg2:#121214;--bg3:#1a1a1d;--line:rgba(255,255,255,.08);--line2:rgba(217,191,114,.28);
+--gold:#d9bf72;--gold2:#c8a84e;--txt:#f5f0e8;--mut:#a09880;--dim:#6e6858;--ok:#4fbf8b;--bad:#e07a6a;
+--safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font-family:Manrope,system-ui,sans-serif;font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased;overscroll-behavior:none}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+[hidden]{display:none!important}
+.scr{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--bg)}
+.bar{display:flex;align-items:center;gap:10px;padding:calc(10px + var(--safe-t)) 14px 10px;border-bottom:1px solid var(--line);background:rgba(10,10,10,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);flex:none;min-height:56px}
+.bar h1{margin:0;font-size:17px;font-weight:700;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.body{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:16px 16px calc(24px + var(--safe-b))}
+.ib{width:42px;height:42px;border-radius:12px;border:1px solid var(--line);background:var(--bg2);display:grid;place-items:center;flex:none}
+.ib:active{background:var(--bg3)}
+.ib svg{width:20px;height:20px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 18px;border-radius:14px;border:1px solid var(--line);background:var(--bg2);font-weight:700;font-size:15px}
+.btn:active{transform:translateY(1px)}
+.btn-g{background:linear-gradient(180deg,#e6cd84,#c8a84e);color:#17130a;border-color:transparent}
+.btn-sm{min-height:38px;padding:0 12px;font-size:13.5px;border-radius:11px}
+.btn[disabled]{opacity:.45;pointer-events:none}
+.full{width:100%}
+.mut{color:var(--mut)}.dim{color:var(--dim)}
+.eyebrow{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--gold)}
+input[type=text],input[type=email],input[type=password],input[type=search],select,textarea{width:100%;min-height:48px;padding:12px 14px;border-radius:13px;border:1px solid var(--line);background:var(--bg2);outline:none;font-size:16px}
+input:focus,select:focus,textarea:focus{border-color:var(--gold2)}
+label.f{display:grid;gap:6px;font-size:13px;font-weight:600;color:var(--mut)}
+.card{border:1px solid var(--line);background:var(--bg2);border-radius:18px;padding:16px}
+.toast{position:fixed;left:50%;top:calc(66px + var(--safe-t));transform:translateX(-50%);background:#f5f0e8;color:#111;font-weight:700;font-size:14px;padding:12px 18px;border-radius:14px;z-index:99;box-shadow:0 10px 30px rgba(0,0,0,.5);max-width:90vw;text-align:center}
+
+/* login */
+#login .body{display:flex;flex-direction:column;justify-content:center;max-width:420px;margin:0 auto;width:100%;gap:14px}
+.mark{width:64px;height:64px;border-radius:18px;margin-bottom:6px}
+#login h2{margin:0;font-size:26px;letter-spacing:-.01em}
+.err{color:var(--bad);font-size:14px;min-height:20px}
+
+/* lista */
+.pac{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--line);background:var(--bg2);border-radius:16px;width:100%;text-align:left}
+.pac+.pac{margin-top:8px}
+.av{width:44px;height:44px;border-radius:50%;background:var(--bg3);border:1px solid var(--line2);display:grid;place-items:center;font-weight:800;color:var(--gold);flex:none}
+.pac b{display:block;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pac span{font-size:13px;color:var(--mut)}
+.pac .tg{margin-left:auto;font-size:12px;font-weight:700;padding:4px 8px;border-radius:8px;white-space:nowrap}
+.tg.ok{background:rgba(79,191,139,.14);color:var(--ok)}
+.tg.no{background:rgba(224,122,106,.12);color:var(--bad)}
+.quick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 20px}
+.quick .btn{min-height:56px}
+.install{display:flex;gap:12px;align-items:center;border:1px solid var(--line2);background:rgba(217,191,114,.07);border-radius:16px;padding:12px 14px;margin-bottom:14px}
+.install p{margin:0;font-size:13.5px;flex:1}
+
+/* paciente */
+.consent{display:flex;gap:12px;align-items:flex-start}
+.consent i{width:12px;height:12px;border-radius:50%;margin-top:5px;flex:none}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.th{position:relative;aspect-ratio:3/4;border-radius:12px;overflow:hidden;background:var(--bg3);border:1px solid var(--line);padding:0}
+.th img{width:100%;height:100%;object-fit:cover;display:block}
+.th small{position:absolute;left:6px;bottom:6px;background:rgba(0,0,0,.7);font-size:11px;font-weight:700;padding:2px 6px;border-radius:6px}
+.grp{margin:20px 0 8px;display:flex;justify-content:space-between;align-items:center}
+.empty{border:1px dashed var(--line);border-radius:14px;padding:18px;text-align:center;color:var(--dim);font-size:13.5px}
+
+/* sheet */
+.veil{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:50;display:flex;align-items:flex-end;justify-content:center}
+.sheet{width:100%;max-width:520px;background:var(--bg2);border:1px solid var(--line);border-bottom:0;border-radius:22px 22px 0 0;padding:18px 16px calc(18px + var(--safe-b));max-height:90dvh;overflow:auto;display:grid;gap:12px}
+.sheet h3{margin:0;font-size:18px}
+.sheet .row{display:flex;gap:10px}
+.sheet .row>*{flex:1}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:13px;padding:4px}
+.seg button{border:0;background:none;min-height:40px;border-radius:10px;font-weight:700;font-size:14px;color:var(--mut)}
+.seg button[aria-pressed=true]{background:var(--bg3);color:var(--gold)}
+.chk{display:flex;gap:10px;align-items:flex-start;font-size:14px}
+.chk input{width:20px;height:20px;margin:1px 0 0;accent-color:var(--gold2)}
+
+/* câmera */
+#camera{background:#000}
+#camera video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#camera video.mir{transform:scaleX(-1)}
+.guide{position:absolute;inset:0;pointer-events:none}
+.camtop{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;padding:calc(12px + var(--safe-t)) 14px;z-index:2}
+.camtop .ib{background:rgba(0,0,0,.45);border-color:rgba(255,255,255,.2)}
+.cambot{position:absolute;bottom:0;left:0;right:0;display:flex;align-items:center;justify-content:space-around;padding:18px 20px calc(26px + var(--safe-b));background:linear-gradient(transparent,rgba(0,0,0,.6));z-index:2}
+.shutter{width:76px;height:76px;border-radius:50%;border:4px solid #fff;background:rgba(255,255,255,.25);padding:0}
+.shutter:active{background:#fff}
+.vw{position:absolute;left:0;right:0;top:calc(70px + var(--safe-t));text-align:center;font-size:13px;font-weight:700;color:#fff;text-shadow:0 1px 4px #000;z-index:2}
+.vw .seg{display:inline-grid;background:rgba(0,0,0,.45);border-color:rgba(255,255,255,.2)}
+.vw .seg button{color:#ddd;padding:0 12px;min-height:34px;font-size:13px}
+
+/* editor */
+#editor{background:#000}
+.stage{flex:1;position:relative;overflow:hidden;touch-action:none;display:grid;place-items:center}
+.stage canvas{max-width:100%;max-height:100%;display:block;touch-action:none}
+.tabs{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line);background:var(--bg)}
+.tabs button{border:0;background:none;min-height:46px;font-weight:700;color:var(--mut);border-bottom:2px solid transparent}
+.tabs button[aria-selected=true]{color:var(--gold);border-bottom-color:var(--gold)}
+.panel{background:var(--bg);padding:10px 12px calc(10px + var(--safe-b));flex:none}
+.tools{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.tools::-webkit-scrollbar{display:none}
+.tool{flex:none;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:58px;padding:8px 6px;border-radius:12px;border:1px solid transparent;background:none;font-size:11.5px;font-weight:700;color:var(--mut)}
+.tool svg{width:22px;height:22px}
+.tool[aria-pressed=true]{border-color:var(--line2);background:rgba(217,191,114,.1);color:var(--gold)}
+.opts{display:flex;align-items:center;gap:10px;margin-top:8px}
+.sw{width:30px;height:30px;border-radius:50%;border:2px solid rgba(255,255,255,.25);padding:0;flex:none}
+.sw[aria-pressed=true]{outline:2px solid #fff;outline-offset:2px}
+.sz{display:flex;gap:4px;margin-left:auto}
+.sz button{width:34px;height:34px;border-radius:10px;border:1px solid var(--line);background:var(--bg2);display:grid;place-items:center}
+.sz button[aria-pressed=true]{border-color:var(--gold2)}
+.sz i{display:block;border-radius:50%;background:var(--txt)}
+.sl{display:grid;grid-template-columns:96px 1fr 38px;align-items:center;gap:10px;font-size:13px;font-weight:600;color:var(--mut);min-height:36px}
+.sl output{text-align:right;color:var(--txt);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--gold2);height:28px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{min-height:34px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg2);font-size:13px;font-weight:700}
+.chip[aria-pressed=true]{border-color:var(--gold2);color:var(--gold)}
+.note{font-size:12.5px;color:var(--dim);margin:6px 0 0}
+.inbar{position:absolute;left:12px;right:12px;bottom:12px;display:flex;gap:8px;z-index:5}
+.inbar input{flex:1}
+
+/* comparar */
+.cmp{position:relative;flex:1;overflow:hidden;background:#000;touch-action:none}
+.cmp img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;user-select:none;-webkit-user-drag:none}
+.cmp .top{clip-path:inset(0 0 0 var(--x,50%))}
+.cmp .hand{position:absolute;top:0;bottom:0;left:var(--x,50%);width:2px;background:var(--gold);transform:translateX(-1px)}
+.cmp .hand::after{content:"";position:absolute;top:50%;left:50%;width:36px;height:36px;margin:-18px;border-radius:50%;background:var(--gold);box-shadow:0 2px 10px rgba(0,0,0,.5)}
+.cmp .lb{position:absolute;top:10px;font-size:12px;font-weight:800;background:rgba(0,0,0,.65);padding:4px 9px;border-radius:8px}
+.side{display:grid;grid-template-columns:1fr 1fr;gap:2px;flex:1;background:#000}
+.side div{position:relative}
+.side img{width:100%;height:100%;object-fit:contain;position:absolute;inset:0}
+.pick{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.pick .th[aria-pressed=true]{outline:3px solid var(--gold);outline-offset:-3px}
+.viewer img{max-width:100%;max-height:100%;object-fit:contain}
+</style>
+</head>
+<body>
+
+<!-- ENTRAR -->
+<section class="scr" id="login" hidden>
+  <div class="body">
+    <img class="mark" src="icone-192.png" alt="">
+    <h2>Fotos da clínica</h2>
+    <p class="mut" style="margin:0">Entre com o mesmo e-mail e senha do CRM.</p>
+    <label class="f">E-mail<input id="lgE" type="email" autocomplete="username" inputmode="email"></label>
+    <label class="f">Senha<input id="lgS" type="password" autocomplete="current-password"></label>
+    <div class="err" id="lgErr" role="alert"></div>
+    <button class="btn btn-g full" id="lgGo">Entrar</button>
+  </div>
+</section>
+
+<!-- PACIENTES -->
+<section class="scr" id="lista" hidden>
+  <div class="bar"><img src="icone-192.png" alt="" style="width:32px;height:32px;border-radius:9px"><h1>Fotos da clínica</h1><button class="ib" id="sair" aria-label="Sair"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/></svg></button></div>
+  <div class="body">
+    <div class="install" id="inst" hidden><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#d9bf72" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M12 7v7M9 11l3 3 3-3"/></svg><p>Coloque este app na tela de início para abrir direto, como um aplicativo.</p><button class="btn btn-sm btn-g" id="instGo">Como fazer</button></div>
+    <input type="search" id="busca" placeholder="Buscar paciente" aria-label="Buscar paciente" autocomplete="off">
+    <div class="quick"><button class="btn" id="rapidaCam"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>Foto rápida</button><button class="btn" id="rapidaGal"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg>Da galeria</button></div>
+    <p class="note" style="margin:-10px 0 16px">Foto rápida não fica guardada: serve para marcar e mostrar na hora.</p>
+    <div class="eyebrow" style="margin-bottom:8px">Pacientes</div>
+    <div id="pacs"></div>
+  </div>
+</section>
+
+<!-- PACIENTE -->
+<section class="scr" id="paciente" hidden>
+  <div class="bar"><button class="ib" data-back aria-label="Voltar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button><h1 id="pNome"></h1><button class="ib" id="pCmp" aria-label="Comparar antes e depois"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></svg></button></div>
+  <div class="body">
+    <div class="card consent" id="pCons"></div>
+    <div class="quick"><button class="btn btn-g" id="pCam"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>Tirar foto</button><button class="btn" id="pGal"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg>Da galeria</button></div>
+    <div id="pFotos"></div>
+  </div>
+</section>
+
+<!-- CÂMERA -->
+<section class="scr" id="camera" hidden>
+  <video id="vid" playsinline autoplay muted></video>
+  <svg class="guide" id="guia" viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <ellipse cx="150" cy="190" rx="78" ry="104" fill="none" stroke="rgba(255,255,255,.75)" stroke-width="1.6" stroke-dasharray="5 5"/>
+    <path d="M150 70v240" stroke="rgba(217,191,114,.8)" stroke-width="1"/>
+    <path d="M70 120h160M70 190h160M70 260h160" stroke="rgba(217,191,114,.55)" stroke-width="1" stroke-dasharray="3 6"/>
+  </svg>
+  <div class="camtop"><button class="ib" id="camX" aria-label="Fechar câmera"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button><button class="ib" id="camG" aria-label="Mostrar ou esconder guia" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><ellipse cx="12" cy="12" rx="7" ry="9"/><path d="M12 3v18"/></svg></button></div>
+  <div class="vw"><span id="vwTxt">Rosto dentro do oval, olhando para a frente</span><br><div class="seg" id="vwSeg" style="margin-top:8px"><button aria-pressed="true" data-v="Frente">Frente</button><button aria-pressed="false" data-v="Perfil">Perfil</button><button aria-pressed="false" data-v="45°">45°</button></div></div>
+  <div class="cambot"><button class="ib" id="camGal" aria-label="Escolher da galeria" style="background:rgba(0,0,0,.45)"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg></button><button class="shutter" id="shot" aria-label="Tirar foto"></button><button class="ib" id="camFlip" aria-label="Trocar câmera" style="background:rgba(0,0,0,.45)"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-3l-2-3H9L7 7H4a2 2 0 00-2 2v9a2 2 0 002 2h16a2 2 0 002-2V9a2 2 0 00-2-2z"/><path d="M9 13a3 3 0 015-2.2M15 13a3 3 0 01-5 2.2M14 9v2h-2M10 17v-2h2"/></svg></button></div>
+</section>
+
+<!-- EDITOR -->
+<section class="scr" id="editor" hidden>
+  <div class="bar"><button class="ib" id="edX" aria-label="Voltar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button><h1 id="edT">Editar foto</h1>
+    <button class="ib" id="edUndo" aria-label="Desfazer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/></svg></button>
+    <button class="ib" id="edRedo" aria-label="Refazer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 000 10h3"/></svg></button>
+    <button class="btn btn-sm btn-g" id="edOk">Pronto</button></div>
+  <div class="stage" id="stage"><canvas id="cv"></canvas></div>
+  <div class="tabs" role="tablist"><button role="tab" aria-selected="true" data-tab="marcar">Marcar</button><button role="tab" aria-selected="false" data-tab="ajustar">Ajustar foto</button></div>
+  <div class="panel" id="pnMarcar">
+    <div class="tools" id="tools"></div>
+    <div class="opts"><div style="display:flex;gap:8px" id="cores"></div><div class="sz" id="tams"></div></div>
+  </div>
+  <div class="panel" id="pnAjustar" hidden>
+    <div class="chips" style="margin-bottom:8px"><button class="chip" id="ajAuto" aria-pressed="false">Melhorar automático</button><button class="chip" id="ajRot">Girar 90°</button><button class="chip" id="ajFlip">Espelhar</button><button class="chip" id="ajReset">Desfazer ajustes</button></div>
+    <div id="ajCrop"><div class="chips" id="ajAsp"></div><div class="sl" style="margin-top:4px"><span>Aproximar</span><input type="range" id="ajZoom" min="100" max="300" value="100"><output id="ajZoomO">1×</output></div></div>
+    <p class="note" id="ajCropNote" hidden>Para mudar o enquadramento, apague as marcações antes.</p>
+    <div class="sl"><span>Brilho</span><input type="range" min="-50" max="50" value="0" data-aj="bri"><output>0</output></div>
+    <div class="sl"><span>Contraste</span><input type="range" min="-50" max="50" value="0" data-aj="con"><output>0</output></div>
+    <div class="sl"><span>Temperatura</span><input type="range" min="-50" max="50" value="0" data-aj="warm"><output>0</output></div>
+    <div class="sl"><span>Saturação</span><input type="range" min="-50" max="50" value="0" data-aj="sat"><output>0</output></div>
+    <p class="note">Sem retoque de pele: a foto clínica mostra o paciente como ele é.</p>
+  </div>
+</section>
+
+<!-- COMPARAR -->
+<section class="scr" id="comparar" hidden>
+  <div class="bar"><button class="ib" data-back aria-label="Voltar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button><h1>Antes e depois</h1><button class="btn btn-sm btn-g" id="cmpShare">Compartilhar</button></div>
+  <div style="padding:10px 14px;display:grid;gap:10px;flex:none">
+    <div class="seg" id="cmpMode"><button aria-pressed="true" data-m="slide">Deslizar</button><button aria-pressed="false" data-m="side">Lado a lado</button></div>
+  </div>
+  <div class="cmp" id="cmpSlide"><img id="cA" alt="Antes"><img id="cB" class="top" alt="Depois"><div class="hand"></div><span class="lb" style="left:10px" id="cAl">Antes</span><span class="lb" style="right:10px" id="cBl">Depois</span></div>
+  <div class="side" id="cmpSide" hidden><div><img id="sA" alt="Antes"><span class="lb" style="position:absolute;left:8px;top:8px;font-size:12px;font-weight:800;background:rgba(0,0,0,.65);padding:4px 9px;border-radius:8px" id="sAl"></span></div><div><img id="sB" alt="Depois"><span style="position:absolute;left:8px;top:8px;font-size:12px;font-weight:800;background:rgba(0,0,0,.65);padding:4px 9px;border-radius:8px" id="sBl"></span></div></div>
+  <div style="padding:10px 14px calc(12px + var(--safe-b));flex:none"><div class="eyebrow" style="margin-bottom:6px">Toque para escolher: primeiro o antes, depois o depois</div><div class="pick" id="cmpPick" style="grid-template-columns:repeat(auto-fill,minmax(64px,1fr))"></div></div>
+</section>
+
+<!-- VER FOTO -->
+<section class="scr viewer" id="ver" hidden>
+  <div class="bar"><button class="ib" data-back aria-label="Voltar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button><h1 id="verT"></h1></div>
+  <div style="flex:1;display:grid;place-items:center;background:#000;overflow:hidden;min-height:0"><img id="verImg" alt=""></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:12px 14px calc(12px + var(--safe-b));flex:none"><button class="btn btn-g" id="verMarcar">Marcar em cima</button><button class="btn" id="verShare">Compartilhar</button></div>
+</section>
+
+<input type="file" id="arq" accept="image/*" hidden>
+<div id="sheets"></div>
+
+<script>
+"use strict";
+const SERV=location.hostname==="localhost"?"http://localhost:8787":"https://servidor-drmalcolm.oveelhafps.workers.dev";
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const dia=t=>new Date(t).toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit",year:"2-digit"});
+const TIPO={plano:"Marcação",antes:"Antes",depois:"Depois",termo:"Termo"};
+const USO={prontuario:"Só para acompanhamento, dentro da clínica",anonimo:"Pode divulgar sem mostrar quem é",divulgar:"Pode divulgar"};
+const S={tok:"",me:null,contatos:[],cur:null,pilha:[]};
+const FOTO=new Map();
+let toastT;
+function toast(m){let e=$(".toast");if(!e){e=document.createElement("div");e.className="toast";e.setAttribute("role","status");document.body.append(e)}e.textContent=m;e.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>e.hidden=true,2600)}
+
+/* ---------- telas ---------- */
+function mostra(id,empilha=true){const atual=$$(".scr").find(s=>!s.hidden);if(atual&&atual.id!==id){if(empilha)S.pilha.push(atual.id);atual.hidden=true}$("#"+id).hidden=false}
+function volta(){const id=S.pilha.pop()||"lista";$$(".scr").forEach(s=>s.hidden=true);$("#"+id).hidden=false;if(id==="paciente")desenhaPac()}
+$$("[data-back]").forEach(b=>b.onclick=volta);
+
+/* ---------- sessão ---------- */
+const KEY="fotos_sess",BLOQ=30*60e3;
+function salvaSess(){try{localStorage.setItem(KEY,JSON.stringify({tok:S.tok,me:S.me,t:Date.now()}))}catch(e){}}
+function leSess(){try{const v=JSON.parse(localStorage.getItem(KEY)||"null");if(v&&v.tok&&Date.now()-v.t<BLOQ){S.tok=v.tok;S.me=v.me;return true}}catch(e){}return false}
+function limpaSess(){S.tok="";S.me=null;FOTO.clear();try{localStorage.removeItem(KEY)}catch(e){}}
+let ult=Date.now();["pointerdown","keydown"].forEach(e=>addEventListener(e,()=>{ult=Date.now();if(S.tok)salvaSess()},{passive:true}));
+setInterval(()=>{if(S.tok&&Date.now()-ult>BLOQ){limpaSess();telaLogin("Por segurança, entre de novo depois de 30 minutos sem uso.")}},30e3);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&S.tok&&Date.now()-ult>BLOQ){limpaSess();telaLogin("Por segurança, entre de novo depois de 30 minutos sem uso.")}});
+
+async function api(path,body){
+  const r=await fetch(SERV+path,{method:body?"POST":"GET",headers:{"content-type":"application/json",authorization:"Bearer "+S.tok},body:body?JSON.stringify(body):undefined});
+  let j={};try{j=await r.json()}catch(e){}
+  if(r.status===401&&path!=="/crm/entrar"){limpaSess();telaLogin("Sua sessão terminou. Entre de novo.");throw new Error("sessão")}
+  if(!r.ok)throw new Error(j.erro||"Não deu certo ("+r.status+")");
+  return j}
+
+function telaLogin(msg){S.pilha=[];$$(".scr").forEach(s=>s.hidden=true);$("#login").hidden=false;$("#lgErr").textContent=msg||"";paraCam()}
+$("#lgGo").onclick=async()=>{const b=$("#lgGo");b.disabled=true;$("#lgErr").textContent="";
+  try{const r=await fetch(SERV+"/crm/entrar",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email:$("#lgE").value.trim(),senha:$("#lgS").value})});
+    const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.erro||"Não foi possível entrar");
+    S.tok=j.token;S.me=j.me;salvaSess();$("#lgS").value="";await abreLista()}
+  catch(e){$("#lgErr").textContent=e.message==="Failed to fetch"?"Sem conexão com o servidor. Confira a internet.":e.message}finally{b.disabled=false}};
+$("#lgS").addEventListener("keydown",e=>{if(e.key==="Enter")$("#lgGo").click()});
+$("#sair").onclick=async()=>{try{await api("/crm/sair",{})}catch(e){}limpaSess();telaLogin()};
+
+/* ---------- pacientes ---------- */
+async function carrega(){const d=await api("/crm/dados");S.contatos=(d.contatos||[]).filter(c=>c&&c.id&&c.nome);if(S.cur)S.cur=S.contatos.find(c=>c.id===S.cur.id)||S.cur}
+async function abreLista(){S.pilha=[];$$(".scr").forEach(s=>s.hidden=true);$("#lista").hidden=false;$("#pacs").innerHTML='<p class="mut">Carregando…</p>';
+  try{await carrega();desenhaLista()}catch(e){if(e.message!=="sessão")$("#pacs").innerHTML='<p class="err">'+esc(e.message)+'</p>'}}
+const norm=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+function desenhaLista(){const q=norm($("#busca").value);
+  const L=S.contatos.filter(c=>!q||norm(c.nome).includes(q)||String(c.tel||"").includes(q)).sort((a,b)=>(b.upd||0)-(a.upd||0)).slice(0,80);
+  $("#pacs").innerHTML=L.length?L.map(c=>{const n=(c.fotos||[]).filter(f=>f.tipo!=="termo").length;
+    return`<button class="pac" data-id="${esc(c.id)}"><span class="av">${esc((c.nome||"?").trim()[0].toUpperCase())}</span><span style="min-width:0;flex:1"><b>${esc(c.nome)}</b><span>${n?n+(n>1?" fotos":" foto"):"Sem fotos"}${c.interesse?" · "+esc(c.interesse):""}</span></span><span class="tg ${c.consentFoto?"ok":"no"}">${c.consentFoto?"Autorizado":"Sem autorização"}</span></button>`}).join(""):'<div class="empty">Nenhum paciente encontrado.</div>';
+  $$("#pacs .pac").forEach(b=>b.onclick=()=>{S.cur=S.contatos.find(c=>c.id===b.dataset.id);mostra("paciente");desenhaPac()})}
+$("#busca").addEventListener("input",desenhaLista);
+
+/* ---------- ficha de fotos ---------- */
+function desenhaPac(){const c=S.cur;if(!c)return;$("#pNome").textContent=c.nome;
+  $("#pCons").innerHTML=c.consentFoto?`<i style="background:var(--ok)"></i><div><b>Fotos autorizadas</b><div class="mut" style="font-size:13px">${esc(USO[c.consentFotoUso]||USO.prontuario)}${c.consentFotoEm?" · desde "+dia(c.consentFotoEm):""}</div></div>`
+    :`<i style="background:var(--bad)"></i><div style="flex:1"><b>Sem autorização de fotos</b><div class="mut" style="font-size:13px;margin:2px 0 10px">Dá para tirar e marcar a foto, mas ela só fica guardada na ficha depois que o paciente autorizar.</div><button class="btn btn-sm btn-g" id="pAut">Registrar autorização</button></div>`;
+  const a=$("#pAut");if(a)a.onclick=autoriza;
+  const F=(c.fotos||[]).slice().sort((a,b)=>b.t-a.t);
+  const grupo=(tipo,tit)=>{const L=F.filter(f=>f.tipo===tipo);if(!L.length&&tipo==="termo")return"";
+    return`<div class="grp"><span class="eyebrow">${tit}</span><span class="dim" style="font-size:12px">${L.length}</span></div>`+(L.length?`<div class="grid">${L.map(f=>`<button class="th" data-f="${esc(f.id)}" aria-label="${esc(TIPO[f.tipo]+" de "+dia(f.t))}"><img alt=""><small>${dia(f.t)}</small></button>`).join("")}</div>`:`<div class="empty">Nenhuma ainda.</div>`)};
+  $("#pFotos").innerHTML=grupo("plano","Marcações")+grupo("antes","Antes")+grupo("depois","Depois")+grupo("termo","Termo de autorização");
+  $$("#pFotos .th").forEach(b=>{const f=F.find(x=>x.id===b.dataset.f);carregaFoto(f).then(u=>{b.querySelector("img").src=u}).catch(()=>{b.querySelector("small").textContent="Falhou"});b.onclick=()=>verFoto(f)});
+  $("#pCmp").disabled=F.filter(f=>f.tipo!=="termo").length<2}
+async function carregaFoto(f){if(FOTO.has(f.id))return FOTO.get(f.id);const j=await api("/crm/foto?cid="+encodeURIComponent(S.cur.id)+"&id="+encodeURIComponent(f.id));FOTO.set(f.id,j.data);return j.data}
+
+function sheet(html,onOpen){const v=document.createElement("div");v.className="veil";v.innerHTML='<div class="sheet" role="dialog" aria-modal="true">'+html+'</div>';
+  v.addEventListener("click",e=>{if(e.target===v)v.remove()});$("#sheets").append(v);const fecha=()=>v.remove();onOpen&&onOpen(v,fecha);return fecha}
+function autoriza(){const c=S.cur;sheet(`<h3>Autorização de fotos</h3><p class="mut" style="margin:0;font-size:14px">Registre só depois que ${esc(c.nome.split(" ")[0])} autorizou, de preferência com o termo assinado.</p>
+  <label class="f">O que foi autorizado<select id="auU">${Object.entries(USO).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join("")}</select></label>
+  <label class="f">Como autorizou<select id="auC"><option>Termo assinado</option><option>Por escrito no WhatsApp</option><option>Por e-mail</option></select></label>
+  <div class="row"><button class="btn" data-x>Cancelar</button><button class="btn btn-g" id="auGo">Registrar</button></div>`,(v,fecha)=>{
+  v.querySelector("[data-x]").onclick=fecha;
+  v.querySelector("#auGo").onclick=async e=>{e.target.disabled=true;const agora=Date.now();
+    const item={...c,consentFoto:true,consentFotoUso:v.querySelector("#auU").value,consentFotoComo:v.querySelector("#auC").value,consentFotoEm:agora,consentFotoPor:S.me?.nome||"Equipe"};
+    item.hist=[...(c.hist||[]),{t:agora,tipo:"nota",txt:`Autorização de fotos registrada: ${USO[item.consentFotoUso]} (${item.consentFotoComo})`,by:S.me?.nome||"Equipe"}];
+    try{await api("/crm/salvar",{tipo:"contatos",item});await carrega();fecha();toast("Autorização registrada");desenhaPac()}catch(err){if(err.message!=="sessão")toast(err.message);e.target.disabled=false}}})}
+
+async function verFoto(f){mostra("ver");$("#verT").textContent=TIPO[f.tipo]+" · "+dia(f.t)+(f.trat?" · "+f.trat:"");$("#verImg").removeAttribute("src");
+  const u=await carregaFoto(f);$("#verImg").src=u;
+  $("#verMarcar").hidden=f.tipo==="termo";
+  $("#verMarcar").onclick=async()=>{const img=await carregaImg(u);abreEditor(img,{trat:f.trat})};
+  $("#verShare").onclick=()=>compartilha(u,`${S.cur.nome} - ${TIPO[f.tipo]} ${dia(f.t).replace(/\//g,"-")}.jpg`)}
+
+/* ---------- imagens ---------- */
+function carregaImg(src){return new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error("Não consegui abrir a imagem"));i.src=src})}
+async function abreArquivo(file){if(!file)return;try{const u=URL.createObjectURL(file);const img=await carregaImg(u);abreEditor(img,{});setTimeout(()=>URL.revokeObjectURL(u),5000)}catch(e){toast(e.message)}}
+$("#arq").onchange=e=>{const f=e.target.files[0];e.target.value="";abreArquivo(f)};
+const galeria=()=>{$("#arq").removeAttribute("capture");$("#arq").click()};
+const camNativa=()=>{$("#arq").setAttribute("capture","user");$("#arq").click()};
+$("#rapidaGal").onclick=()=>{S.cur=null;galeria()};
+$("#rapidaCam").onclick=()=>{S.cur=null;abreCam()};
+$("#pGal").onclick=galeria;
+$("#pCam").onclick=abreCam;
+function dataURLparaBlob(u){const [h,b]=u.split(",");const bin=atob(b);const a=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return new Blob([a],{type:h.slice(5,h.indexOf(";"))})}
+async function compartilha(u,nome){const blob=dataURLparaBlob(u);const file=new File([blob],nome.replace(/[^\w .-]/g,""),{type:"image/jpeg"});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]});return}catch(e){if(e.name==="AbortError")return}}
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=file.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast("Imagem baixada")}
+
+/* ---------- câmera ---------- */
+let stream=null,frente=true;
+async function abreCam(){mostra("camera");try{await ligaCam()}catch(e){paraCam();volta();toast("Câmera indisponível aqui. Abrindo a câmera do celular.");camNativa()}}
+async function ligaCam(){paraCam();stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:frente?"user":"environment",width:{ideal:1920},height:{ideal:1440}},audio:false});const v=$("#vid");v.srcObject=stream;v.classList.toggle("mir",frente);await v.play().catch(()=>{})}
+function paraCam(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
+$("#camX").onclick=()=>{paraCam();volta()};
+$("#camFlip").onclick=async()=>{frente=!frente;try{await ligaCam()}catch(e){toast("Não deu para trocar de câmera")}};
+$("#camG").onclick=e=>{const on=$("#guia").hidden;$("#guia").hidden=!on;e.currentTarget.setAttribute("aria-pressed",on)};
+$("#camGal").onclick=()=>{paraCam();volta();galeria()};
+const VW={Frente:"Rosto dentro do oval, olhando para a frente",Perfil:"De lado, com a orelha no centro do oval","45°":"Rosto virado pela metade, os dois olhos aparecendo"};
+$$("#vwSeg button").forEach(b=>b.onclick=()=>{$$("#vwSeg button").forEach(x=>x.setAttribute("aria-pressed",x===b));$("#vwTxt").textContent=VW[b.dataset.v]});
+$("#shot").onclick=()=>{const v=$("#vid");if(!v.videoWidth)return;const c=document.createElement("canvas");c.width=v.videoWidth;c.height=v.videoHeight;c.getContext("2d").drawImage(v,0,0);paraCam();
+  const vista=$$("#vwSeg button").find(b=>b.getAttribute("aria-pressed")==="true").dataset.v;abreEditor(c,{vista},true)};
+
+/* ---------- editor ---------- */
+const CORES=[["#E8C66A","Dourado"],["#FF4D4D","Vermelho: a corrigir"],["#5BE38B","Verde: ponto forte"],["#4FC3F7","Azul"],["#FFFFFF","Branco"]];
+const TAMS=[[.004,"Fino"],[.007,"Médio"],[.012,"Grosso"]];
+const IC={pen:'<path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/>',seta:'<path d="M5 19L19 5M10 5h9v9"/>',linha:'<path d="M5 19L19 5"/>',ponto:'<circle cx="12" cy="12" r="4" fill="currentColor"/><circle cx="12" cy="12" r="8"/>',area:'<path d="M4 9c2-5 12-6 15-2s0 11-6 11S2 14 4 9z" fill="currentColor" fill-opacity=".25"/>',texto:'<path d="M5 6V4h14v2M12 4v16M9 20h6"/>',guias:'<ellipse cx="12" cy="12" rx="7" ry="9"/><path d="M12 2v20M5 8h14M5 16h14" stroke-dasharray="2 2"/>',mover:'<path d="M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20"/>',apagar:'<path d="M20 20H8l-5-5a2 2 0 010-3l9-9a2 2 0 013 0l6 6a2 2 0 010 3l-8 8M6 11l7 7"/>'};
+const FERR=[["pen","Caneta"],["seta","Seta"],["linha","Linha"],["ponto","Ponto"],["area","Área"],["texto","Texto"],["guias","Guias"],["mover","Mover"],["apagar","Apagar"]];
+const E={};
+const cv=$("#cv"),cx=cv.getContext("2d");
+$("#tools").innerHTML=FERR.map(([k,n])=>`<button class="tool" data-t="${k}" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg>${n}</button>`).join("");
+$("#cores").innerHTML=CORES.map(([c,n],i)=>`<button class="sw" style="background:${c}" data-c="${c}" aria-label="${n}" title="${n}" aria-pressed="${i===0}"></button>`).join("");
+$("#tams").innerHTML=TAMS.map(([w,n],i)=>`<button data-w="${w}" aria-label="${n}" aria-pressed="${i===1}"><i style="width:${6+i*5}px;height:${6+i*5}px"></i></button>`).join("");
+const ASP=[["orig","Original"],["3:4","3:4"],["4:5","4:5"],["1:1","1:1"]];
+$("#ajAsp").innerHTML=ASP.map(([k,n])=>`<button class="chip" data-a="${k}" aria-pressed="${k==="orig"}">${n}</button>`).join("");
+
+function abreEditor(img,meta,semPilha){
+  const MAXS=2400;let w=img.naturalWidth||img.width,h=img.naturalHeight||img.height;const k=Math.min(1,MAXS/Math.max(w,h));
+  const src=document.createElement("canvas");src.width=Math.round(w*k);src.height=Math.round(h*k);src.getContext("2d").drawImage(img,0,0,src.width,src.height);
+  Object.assign(E,{src,meta:meta||{},rot:0,flip:false,asp:"orig",zoom:1,cxn:.5,cyn:.5,adj:{auto:false,bri:0,con:0,warm:0,sat:0},objs:[],und:[],red:[],tool:"pen",cor:CORES[0][0],w:TAMS[1][0],sel:null,mudou:false,base:null});
+  $$("#tools .tool").forEach(b=>b.setAttribute("aria-pressed",b.dataset.t==="pen"));
+  $$("[data-aj]").forEach(r=>{r.value=0;r.nextElementSibling.textContent="0"});$("#ajZoom").value=100;$("#ajZoomO").textContent="1×";$("#ajAuto").setAttribute("aria-pressed","false");
+  $$("#ajAsp .chip").forEach(b=>b.setAttribute("aria-pressed",b.dataset.a==="orig"));
+  $("#edT").textContent=S.cur?S.cur.nome:"Foto rápida";
+  aba("marcar");if(semPilha){$$(".scr").forEach(s=>s.hidden=true);$("#editor").hidden=false}else mostra("editor");
+  requestAnimationFrame(()=>{refazBase();desenha()})}
+
+/* geometria: girar, espelhar, enquadrar */
+function dimsGir(){const r=E.rot%180!==0;return[r?E.src.height:E.src.width,r?E.src.width:E.src.height]}
+function quadro(){const[W,H]=dimsGir();let a=E.asp==="orig"?W/H:(([x,y])=>x/y)(E.asp.split(":").map(Number));
+  let fw=W,fh=W/a;if(fh>H){fh=H;fw=H*a}fw/=E.zoom;fh/=E.zoom;
+  let x=E.cxn*W-fw/2,y=E.cyn*H-fh/2;x=Math.max(0,Math.min(W-fw,x));y=Math.max(0,Math.min(H-fh,y));return{x,y,w:fw,h:fh,W,H}}
+function geom(maxLado){const q=quadro();const k=Math.min(1,maxLado/Math.max(q.w,q.h));
+  const out=document.createElement("canvas");out.width=Math.max(1,Math.round(q.w*k));out.height=Math.max(1,Math.round(q.h*k));const g=out.getContext("2d");
+  g.imageSmoothingQuality="high";g.scale(k,k);g.translate(-q.x,-q.y);
+  const[W,H]=[q.W,q.H];g.translate(W/2,H/2);g.rotate(E.rot*Math.PI/180);if(E.flip)g.scale(-1,1);g.drawImage(E.src,-E.src.width/2,-E.src.height/2);return out}
+/* luz e cor (sem retoque) */
+function ajusta(c){const a=E.adj;if(!a.auto&&!a.bri&&!a.con&&!a.warm&&!a.sat)return c;const g=c.getContext("2d");const d=g.getImageData(0,0,c.width,c.height),p=d.data;
+  const L=[new Uint8ClampedArray(256),new Uint8ClampedArray(256),new Uint8ClampedArray(256)];let lo=[0,0,0],hi=[255,255,255];
+  if(a.auto){const hs=[new Uint32Array(256),new Uint32Array(256),new Uint32Array(256)];const st=Math.max(1,Math.floor(p.length/4/120000))*4;let n=0;
+    for(let i=0;i<p.length;i+=st){hs[0][p[i]]++;hs[1][p[i+1]]++;hs[2][p[i+2]]++;n++}
+    for(let ch=0;ch<3;ch++){let s=0,l=0;for(;l<255&&(s+=hs[ch][l])<n*.005;l++);s=0;let hh=255;for(;hh>0&&(s+=hs[ch][hh])<n*.005;hh--);if(hh-l>40){lo[ch]=l;hi[ch]=hh}}}
+  const ct=1+a.con/60,br=a.bri*1.6,wm=[a.warm*.7,0,-a.warm*.7];
+  for(let ch=0;ch<3;ch++)for(let v=0;v<256;v++){let x=(v-lo[ch])*255/(hi[ch]-lo[ch]);x=(x-128)*ct+128+br+wm[ch];L[ch][v]=x}
+  const sf=1+a.sat/55;
+  for(let i=0;i<p.length;i+=4){let r=L[0][p[i]],gg=L[1][p[i+1]],b=L[2][p[i+2]];if(sf!==1){const l=.299*r+.587*gg+.114*b;r=l+(r-l)*sf;gg=l+(gg-l)*sf;b=l+(b-l)*sf}p[i]=r;p[i+1]=gg;p[i+2]=b}
+  g.putImageData(d,0,0);return c}
+function refazBase(){const st=$("#stage").getBoundingClientRect();const lado=Math.min(1600,Math.max(st.width,st.height)*(window.devicePixelRatio||1));E.base=ajusta(geom(lado));
+  const k=Math.min(st.width/E.base.width,st.height/E.base.height);cv.width=E.base.width;cv.height=E.base.height;cv.style.width=Math.floor(E.base.width*k)+"px";cv.style.height=Math.floor(E.base.height*k)+"px"}
+let rafAj=0;function refazLogo(){cancelAnimationFrame(rafAj);rafAj=requestAnimationFrame(()=>{refazBase();desenha()})}
+addEventListener("resize",()=>{if(!$("#editor").hidden)refazLogo()});
+
+/* desenho das marcações (coordenadas de 0 a 1 sobre a foto) */
+function pinta(g,W,H,objs,selIdx){const M=Math.max(W,H);
+  objs.forEach((o,i)=>{const lw=o.w*M;g.save();g.lineCap="round";g.lineJoin="round";g.strokeStyle=o.c;g.fillStyle=o.c;g.lineWidth=lw;
+    g.shadowColor="rgba(0,0,0,.55)";g.shadowBlur=lw*1.2;
+    const P=([x,y])=>[x*W,y*H];
+    if(o.t==="pen"||o.t==="area"){g.beginPath();o.pts.forEach((pt,j)=>{const[x,y]=P(pt);j?g.lineTo(x,y):g.moveTo(x,y)});if(o.t==="area"){g.closePath();g.globalAlpha=.25;g.fill();g.globalAlpha=1}g.stroke()}
+    if(o.t==="linha"||o.t==="seta"){const[a,b]=[P(o.a),P(o.b)];g.beginPath();g.moveTo(...a);g.lineTo(...b);g.stroke();
+      if(o.t==="seta"){const ang=Math.atan2(b[1]-a[1],b[0]-a[0]),s=lw*4.5;g.beginPath();g.moveTo(b[0]-s*Math.cos(ang-.45),b[1]-s*Math.sin(ang-.45));g.lineTo(...b);g.lineTo(b[0]-s*Math.cos(ang+.45),b[1]-s*Math.sin(ang+.45));g.stroke()}}
+    if(o.t==="ponto"){const[x,y]=P(o.p),r=Math.max(lw*2.2,M*.012);g.beginPath();g.arc(x,y,r,0,7);g.fill();g.shadowBlur=0;g.fillStyle="#111";g.font=`800 ${r*1.15}px Manrope,sans-serif`;g.textAlign="center";g.textBaseline="middle";g.fillText(String(o.n),x,y+r*.05);
+      if(o.s){const fs=Math.max(M*.022,r*1.1);g.font=`700 ${fs}px Manrope,sans-serif`;const tw=g.measureText(o.s).width;const bx=x+r*1.5,by=y-fs*.75;g.fillStyle="rgba(0,0,0,.72)";rr(g,bx,by,tw+fs*.8,fs*1.5,fs*.4);g.fill();g.fillStyle=o.c;g.textAlign="left";g.fillText(o.s,bx+fs*.4,y)}}
+    if(o.t==="texto"){const[x,y]=P(o.p),fs=Math.max(M*.028,lw*4);g.font=`700 ${fs}px Manrope,sans-serif`;const tw=g.measureText(o.s).width;g.shadowBlur=0;g.fillStyle="rgba(0,0,0,.72)";rr(g,x,y-fs*.8,tw+fs*.9,fs*1.6,fs*.45);g.fill();g.fillStyle=o.c;g.textBaseline="middle";g.fillText(o.s,x+fs*.45,y)}
+    if(o.t==="guias"){g.shadowBlur=0;g.setLineDash([M*.012,M*.01]);g.lineWidth=M*.0025;g.strokeStyle="rgba(232,198,106,.95)";g.beginPath();g.moveTo(o.x*W,0);g.lineTo(o.x*W,H);g.stroke();
+      g.strokeStyle="rgba(232,198,106,.75)";o.ys.forEach(y=>{g.beginPath();g.moveTo(0,y*H);g.lineTo(W,y*H);g.stroke()});g.setLineDash([]);
+      const fs=M*.02;g.font=`700 ${fs}px Manrope,sans-serif`;g.fillStyle="rgba(232,198,106,.95)";const nm=["Terço superior","Terço médio","Terço inferior"];
+      for(let j=0;j<3;j++){const y0=j===0?Math.max(0,o.ys[0]-(o.ys[1]-o.ys[0])):o.ys[j-1];const y1=o.ys[j];g.fillText(nm[j],fs*.6,(y0+y1)/2*H)}}
+    if(i===selIdx){g.shadowBlur=0;g.setLineDash([6,6]);g.lineWidth=2;g.strokeStyle="#fff";const b=caixa(o,W,H);g.strokeRect(b[0]-8,b[1]-8,b[2]-b[0]+16,b[3]-b[1]+16);g.setLineDash([])}
+    g.restore()})}
+function rr(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+function pontosDe(o){return o.pts||(o.a?[o.a,o.b]:o.p?[o.p]:o.t==="guias"?[[o.x,o.ys[0]],[o.x,o.ys[2]]]:[])}
+function caixa(o,W,H){const P=pontosDe(o);let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;P.forEach(([x,y])=>{x0=Math.min(x0,x*W);y0=Math.min(y0,y*H);x1=Math.max(x1,x*W);y1=Math.max(y1,y*H)});if(o.t==="texto"||(o.t==="ponto"&&o.s))x1+=Math.max(W,H)*.15;return[x0,y0,x1,y1]}
+function desenha(prev){if(!E.base)return;cx.clearRect(0,0,cv.width,cv.height);cx.drawImage(E.base,0,0);pinta(cx,cv.width,cv.height,prev?[...E.objs,prev]:E.objs,E.sel)}
+
+/* histórico */
+function guarda(){E.und.push(JSON.stringify(E.objs));if(E.und.length>60)E.und.shift();E.red=[];E.mudou=true;botoes()}
+function botoes(){$("#edUndo").disabled=!E.und.length;$("#edRedo").disabled=!E.red.length;const tem=E.objs.length>0;$("#ajCrop").hidden=tem;$("#ajCropNote").hidden=!tem;["ajRot","ajFlip"].forEach(i=>$("#"+i).disabled=tem)}
+$("#edUndo").onclick=()=>{if(!E.und.length)return;E.red.push(JSON.stringify(E.objs));E.objs=JSON.parse(E.und.pop());E.sel=null;botoes();desenha()};
+$("#edRedo").onclick=()=>{if(!E.red.length)return;E.und.push(JSON.stringify(E.objs));E.objs=JSON.parse(E.red.pop());E.sel=null;botoes();desenha()};
+
+/* ferramentas */
+$$("#tools .tool").forEach(b=>b.onclick=()=>{const t=b.dataset.t;
+  if(t==="guias"){const i=E.objs.findIndex(o=>o.t==="guias");guarda();if(i>=0){E.objs.splice(i,1);toast("Guias removidas")}else{E.objs.unshift({t:"guias",x:.5,ys:[.36,.6,.84]});toast("Arraste as linhas com Mover para ajustar ao rosto")}desenha();return}
+  E.tool=t;E.sel=null;$$("#tools .tool").forEach(x=>x.setAttribute("aria-pressed",x===b));fechaBarra();desenha()});
+$$("#cores .sw").forEach(b=>b.onclick=()=>{E.cor=b.dataset.c;$$("#cores .sw").forEach(x=>x.setAttribute("aria-pressed",x===b));if(E.sel!=null&&E.objs[E.sel]&&E.objs[E.sel].t!=="guias"){guarda();E.objs[E.sel].c=E.cor;desenha()}});
+$$("#tams button").forEach(b=>b.onclick=()=>{E.w=+b.dataset.w;$$("#tams button").forEach(x=>x.setAttribute("aria-pressed",x===b))});
+function aba(t){$$(".tabs [data-tab]").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===t));$("#pnMarcar").hidden=t!=="marcar";$("#pnAjustar").hidden=t!=="ajustar";E.aba=t;fechaBarra();if(E.base)botoes()}
+$$(".tabs [data-tab]").forEach(b=>b.onclick=()=>aba(b.dataset.tab));
+
+/* barra para digitar (texto e anotação do ponto) */
+function barra(ph,ini,ok){fechaBarra();const d=document.createElement("div");d.className="inbar";d.id="inbar";d.innerHTML=`<input type="text" maxlength="40" placeholder="${esc(ph)}" value="${esc(ini||"")}" enterkeyhint="done"><button class="btn btn-g">OK</button>`;
+  $("#stage").append(d);const inp=d.querySelector("input");setTimeout(()=>inp.focus(),30);const fim=()=>{const v=inp.value.trim();fechaBarra();ok(v)};d.querySelector("button").onclick=fim;inp.addEventListener("keydown",e=>{if(e.key==="Enter")fim()})}
+function fechaBarra(){const d=$("#inbar");if(d)d.remove()}
+
+/* toque na foto */
+const norm01=e=>{const r=cv.getBoundingClientRect();return[Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))]};
+function acha([x,y]){const W=cv.width,H=cv.height,M=Math.max(W,H),lim=M*.04;let best=-1,bd=1e9,gi=-1,gd=1e9;
+  E.objs.forEach((o,i)=>{let d=1e9;const px=x*W,py=y*H;
+    if(o.t==="guias"){d=Math.min(Math.abs(px-o.x*W),...o.ys.map(v=>Math.abs(py-v*H)))}
+    else if(o.t==="texto"||(o.t==="ponto")){const b=caixa(o,W,H);d=(px>=b[0]-lim&&px<=b[2]+lim&&py>=b[1]-lim&&py<=b[3]+lim)?Math.hypot(px-o.p[0]*W,py-o.p[1]*H)*.3:1e9}
+    else{const P=pontosDe(o);for(let j=0;j<P.length;j++){const a=P[j],b=P[Math.min(j+1,P.length-1)];d=Math.min(d,dSeg(px,py,a[0]*W,a[1]*H,b[0]*W,b[1]*H))}
+      if(o.t==="area"&&dentro([x,y],o.pts))d=Math.min(d,lim*.5)}
+    if(o.t==="guias"){if(d<gd){gd=d;gi=i}return}
+    if(d<bd){bd=d;best=i}});if(bd<lim)return best;return gd<lim*.6?gi:-1}
+function dSeg(px,py,ax,ay,bx,by){const dx=bx-ax,dy=by-ay,l=dx*dx+dy*dy;let t=l?((px-ax)*dx+(py-ay)*dy)/l:0;t=Math.max(0,Math.min(1,t));return Math.hypot(px-ax-t*dx,py-ay-t*dy)}
+function dentro([x,y],P){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const[a,b]=P[i],[cc,d]=P[j];if((b>y)!==(d>y)&&x<(cc-a)*(y-b)/(d-b)+a)c=!c}return c}
+let arr=null;
+cv.addEventListener("pointerdown",e=>{if(!E.base)return;e.preventDefault();cv.setPointerCapture(e.pointerId);const p=norm01(e);
+  if(E.aba==="ajustar"){if(E.objs.length)return;arr={modo:"pan",p0:[e.clientX,e.clientY],c0:[E.cxn,E.cyn]};return}
+  const t=E.tool;
+  if(t==="pen"||t==="area")arr={modo:"novo",o:{t,pts:[p],c:E.cor,w:E.w}};
+  else if(t==="linha"||t==="seta")arr={modo:"novo",o:{t,a:p,b:p,c:E.cor,w:E.w}};
+  else if(t==="ponto"){const n=E.objs.filter(o=>o.t==="ponto").length+1;guarda();const o={t:"ponto",p,n,c:E.cor,w:E.w,s:""};E.objs.push(o);desenha();
+    barra("Anotação do ponto "+n+" (ex.: 2 U), opcional","",v=>{o.s=v;desenha()})}
+  else if(t==="texto"){barra("Escreva o texto","",v=>{if(!v)return;guarda();E.objs.push({t:"texto",p,s:v,c:E.cor,w:E.w});desenha()})}
+  else if(t==="mover"){const i=acha(p);E.sel=i>=0?i:null;if(i>=0){guarda();const o=E.objs[i];let alvo=null;
+      if(o.t==="guias"){const W=cv.width,H=cv.height;const dx=Math.abs(p[0]*W-o.x*W);const dy=o.ys.map(v=>Math.abs(p[1]*H-v*H));const m=Math.min(...dy);alvo=dx<m?"x":dy.indexOf(m)}
+      arr={modo:"mover",i,ult:p,alvo}}desenha()}
+  else if(t==="apagar"){const i=acha(p);if(i>=0){guarda();E.objs.splice(i,1);E.objs.filter(o=>o.t==="ponto").forEach((o,k)=>o.n=k+1);E.sel=null;desenha()}}});
+cv.addEventListener("pointermove",e=>{if(!arr)return;e.preventDefault();const p=norm01(e);
+  if(arr.modo==="pan"){const r=cv.getBoundingClientRect();const q=quadro();E.cxn=arr.c0[0]-(e.clientX-arr.p0[0])/r.width*q.w/q.W;E.cyn=arr.c0[1]-(e.clientY-arr.p0[1])/r.height*q.h/q.H;
+    const q2=quadro();E.cxn=(q2.x+q2.w/2)/q2.W;E.cyn=(q2.y+q2.h/2)/q2.H;refazLogo();return}
+  if(arr.modo==="novo"){const o=arr.o;if(o.pts)o.pts.push(p);else o.b=p;desenha(o)}
+  if(arr.modo==="mover"){const o=E.objs[arr.i],dx=p[0]-arr.ult[0],dy=p[1]-arr.ult[1];arr.ult=p;
+    if(o.t==="guias"){if(arr.alvo==="x")o.x=Math.max(0,Math.min(1,o.x+dx));else{o.ys[arr.alvo]=Math.max(0,Math.min(1,o.ys[arr.alvo]+dy));o.ys.sort((a,b)=>a-b)}}
+    else{const mv=pt=>{pt[0]+=dx;pt[1]+=dy};if(o.pts)o.pts.forEach(mv);if(o.a){mv(o.a);mv(o.b)}if(o.p)mv(o.p)}desenha()}});
+const solta=e=>{if(!arr)return;if(arr.modo==="novo"){const o=arr.o;const ok=o.pts?o.pts.length>2:Math.hypot(o.a[0]-o.b[0],o.a[1]-o.b[1])>.01;if(ok){if(o.pts)o.pts=simplifica(o.pts);guarda();E.objs.push(o)}desenha()}
+  if(arr.modo==="mover"&&E.und.length&&E.und[E.und.length-1]===JSON.stringify(E.objs)){E.und.pop();botoes()}arr=null};
+cv.addEventListener("pointerup",solta);cv.addEventListener("pointercancel",solta);
+function simplifica(P){if(P.length<4)return P;const o=[P[0]];for(let i=1;i<P.length;i++){const a=o[o.length-1],b=P[i];if(Math.hypot(a[0]-b[0],a[1]-b[1])>.0025)o.push(b)}o.push(P[P.length-1]);return o.map(([x,y])=>[+x.toFixed(4),+y.toFixed(4)])}
+
+/* ajustes */
+$$("[data-aj]").forEach(r=>r.addEventListener("input",()=>{E.adj[r.dataset.aj]=+r.value;r.nextElementSibling.textContent=r.value;E.mudou=true;refazLogo()}));
+$("#ajAuto").onclick=e=>{E.adj.auto=!E.adj.auto;e.currentTarget.setAttribute("aria-pressed",E.adj.auto);E.mudou=true;refazLogo()};
+$("#ajRot").onclick=()=>{if(E.objs.length)return;E.rot=(E.rot+90)%360;E.cxn=E.cyn=.5;E.mudou=true;refazLogo()};
+$("#ajFlip").onclick=()=>{if(E.objs.length)return;E.flip=!E.flip;E.mudou=true;refazLogo()};
+$("#ajReset").onclick=()=>{E.adj={auto:false,bri:0,con:0,warm:0,sat:0};$$("[data-aj]").forEach(r=>{r.value=0;r.nextElementSibling.textContent="0"});$("#ajAuto").setAttribute("aria-pressed","false");refazLogo()};
+$$("#ajAsp .chip").forEach(b=>b.onclick=()=>{if(E.objs.length)return;E.asp=b.dataset.a;$$("#ajAsp .chip").forEach(x=>x.setAttribute("aria-pressed",x===b));E.mudou=true;refazLogo()});
+$("#ajZoom").addEventListener("input",e=>{if(E.objs.length)return;E.zoom=e.target.value/100;$("#ajZoomO").textContent=E.zoom.toFixed(1).replace(".",",").replace(",0","")+"×";E.mudou=true;refazLogo()});
+
+/* sair do editor */
+$("#edX").onclick=()=>{if(!E.mudou&&!E.objs.length)return saiEditor();
+  sheet(`<h3>Sair sem guardar?</h3><p class="mut" style="margin:0">As marcações desta foto vão se perder.</p><div class="row"><button class="btn" data-x>Continuar editando</button><button class="btn" style="color:var(--bad)" id="sxGo">Sair</button></div>`,(v,f)=>{v.querySelector("[data-x]").onclick=f;v.querySelector("#sxGo").onclick=()=>{f();saiEditor()}})};
+function saiEditor(){E.base=null;volta()}
+
+/* exportar */
+function exporta(comMarcas){const c=ajusta(geom(1800));if(comMarcas)pinta(c.getContext("2d"),c.width,c.height,E.objs,null);
+  for(const q of [.86,.8,.72,.62]){const u=c.toDataURL("image/jpeg",q);if(u.length-23<1_100_000)return u}return c.toDataURL("image/jpeg",.5)}
+$("#edOk").onclick=()=>{fechaBarra();E.sel=null;desenha();const c=S.cur,temM=E.objs.some(o=>o.t!=="guias")||E.objs.length>0;
+  const trats=[...new Set([E.meta.trat,...(c?.trats||[]).map(t=>t.nome||t.trat||t).filter(x=>typeof x==="string"),c?.interesse].filter(Boolean))].slice(0,6);
+  sheet(`<h3>${c?"Guardar na ficha de "+esc(c.nome.split(" ")[0]):"Foto rápida"}</h3>
+   ${c?`<div class="seg" id="svT"><button data-v="plano" aria-pressed="${temM}">Marcação</button><button data-v="antes" aria-pressed="${!temM}">Antes</button><button data-v="depois" aria-pressed="false">Depois</button></div>
+   <label class="f">Procedimento<input type="text" id="svP" maxlength="60" list="svL" value="${esc(E.meta.trat||"")}" placeholder="Ex.: Toxina botulínica"><datalist id="svL">${trats.map(t=>`<option value="${esc(t)}">`).join("")}</datalist></label>
+   <label class="f">Observação<input type="text" id="svO" maxlength="120" value="${esc(E.meta.vista?"Vista: "+E.meta.vista:"")}" placeholder="Opcional"></label>
+   <label class="chk" id="svDupL"><input type="checkbox" id="svDup" checked><span>Guardar também a foto sem marcações, como <b>Antes</b></span></label>
+   ${c.consentFoto?"":`<p class="err" style="margin:0">${esc(c.nome.split(" ")[0])} ainda não autorizou fotos. Registre a autorização na ficha para guardar.</p>`}
+   <button class="btn btn-g" id="svGo" ${c.consentFoto?"":"disabled"}>Guardar na ficha</button>`:`<p class="mut" style="margin:0;font-size:14px">Esta foto não fica guardada. Compartilhe ou baixe para mostrar ao paciente.</p>`}
+   <div class="row"><button class="btn" id="svSh">Compartilhar</button><button class="btn" data-x>Continuar editando</button></div>`,(v,fecha)=>{
+    v.querySelector("[data-x]").onclick=fecha;
+    const tipo=()=>v.querySelector("#svT [aria-pressed=true]")?.dataset.v||"plano";
+    const syncDup=()=>{const l=v.querySelector("#svDupL");if(l)l.hidden=!(tipo()==="plano"&&E.objs.length)};syncDup();
+    v.querySelectorAll("#svT button").forEach(b=>b.onclick=()=>{v.querySelectorAll("#svT button").forEach(x=>x.setAttribute("aria-pressed",x===b));syncDup()});
+    v.querySelector("#svSh").onclick=()=>{const nome=(c?c.nome+" - ":"")+"foto "+dia(Date.now()).replace(/\//g,"-")+".jpg";compartilha(exporta(true),nome)};
+    const go=v.querySelector("#svGo");if(go)go.onclick=async()=>{go.disabled=true;go.textContent="Guardando…";
+      try{const t=tipo(),trat=v.querySelector("#svP").value.trim(),obs=v.querySelector("#svO").value.trim();
+        if(t==="plano"&&E.objs.length&&v.querySelector("#svDup").checked)await api("/crm/foto",{cid:c.id,tipo:"antes",data:exporta(false),trat,obs});
+        const r=await api("/crm/foto",{cid:c.id,tipo:t,data:exporta(t==="plano"||E.objs.length>0),trat,obs});
+        const i=S.contatos.findIndex(x=>x.id===c.id);if(i>=0&&r.contato){S.contatos[i]=r.contato;S.cur=r.contato}
+        fecha();E.base=null;toast("Guardada na ficha");$$(".scr").forEach(s=>s.hidden=true);S.pilha=["lista"];$("#paciente").hidden=false;desenhaPac()}
+      catch(err){if(err.message!=="sessão")toast(err.message);go.disabled=false;go.textContent="Guardar na ficha"}}})};
+
+/* ---------- comparar ---------- */
+let CMP=[];
+$("#pCmp").onclick=()=>{const F=(S.cur.fotos||[]).filter(f=>f.tipo!=="termo").sort((a,b)=>a.t-b.t);
+  const an=F.filter(f=>f.tipo==="antes"),de=F.filter(f=>f.tipo==="depois");CMP=[(an[0]||F[0]),(de[de.length-1]||F[F.length-1])].filter(Boolean);if(CMP[0]===CMP[1])CMP=[F[0],F[F.length-1]];
+  mostra("comparar");$("#cmpPick").innerHTML=F.map(f=>`<button class="th" data-f="${f.id}" aria-pressed="${CMP.includes(f)}"><img alt=""><small>${TIPO[f.tipo]}</small></button>`).join("");
+  $$("#cmpPick .th").forEach(b=>{const f=F.find(x=>x.id===b.dataset.f);carregaFoto(f).then(u=>b.querySelector("img").src=u);
+    b.onclick=()=>{CMP=CMP.length>=2?[f]:[...CMP,f];if(CMP.length===2&&CMP[0].t>CMP[1].t)CMP.reverse();$$("#cmpPick .th").forEach(x=>x.setAttribute("aria-pressed",CMP.some(c=>c.id===x.dataset.f)));if(CMP.length===2)mostraCmp()}});
+  mostraCmp()};
+async function mostraCmp(){if(CMP.length<2)return;const[a,b]=await Promise.all(CMP.map(carregaFoto));const la=TIPO[CMP[0].tipo]+" · "+dia(CMP[0].t),lb=TIPO[CMP[1].tipo]+" · "+dia(CMP[1].t);
+  $("#cA").src=$("#sA").src=a;$("#cB").src=$("#sB").src=b;$("#cAl").textContent=$("#sAl").textContent=la;$("#cBl").textContent=$("#sBl").textContent=lb}
+$$("#cmpMode button").forEach(b=>b.onclick=()=>{$$("#cmpMode button").forEach(x=>x.setAttribute("aria-pressed",x===b));$("#cmpSlide").hidden=b.dataset.m!=="slide";$("#cmpSide").hidden=b.dataset.m!=="side"});
+(()=>{const el=$("#cmpSlide");let on=false;const mv=e=>{const r=el.getBoundingClientRect();el.style.setProperty("--x",Math.max(0,Math.min(100,(e.clientX-r.left)/r.width*100))+"%")};
+  el.addEventListener("pointerdown",e=>{on=true;el.setPointerCapture(e.pointerId);mv(e)});el.addEventListener("pointermove",e=>on&&mv(e));el.addEventListener("pointerup",()=>on=false);el.addEventListener("pointercancel",()=>on=false)})();
+$("#cmpShare").onclick=async()=>{if(CMP.length<2)return;const[a,b]=await Promise.all(CMP.map(f=>carregaFoto(f).then(carregaImg)));
+  const H=1400,wa=a.width*H/a.height,wb=b.width*H/b.height,gap=12,top=0,c=document.createElement("canvas");c.width=Math.round(wa+wb+gap);c.height=H;const g=c.getContext("2d");
+  g.fillStyle="#0a0a0a";g.fillRect(0,0,c.width,c.height);g.drawImage(a,0,top,wa,H);g.drawImage(b,wa+gap,top,wb,H);
+  const tag=(t,x)=>{const fs=40;g.font=`800 ${fs}px Manrope,sans-serif`;const w=g.measureText(t).width;g.fillStyle="rgba(0,0,0,.7)";rr(g,x+24,24,w+40,fs*1.7,18);g.fill();g.fillStyle="#E8C66A";g.textBaseline="middle";g.fillText(t,x+44,24+fs*.85)};
+  tag(TIPO[CMP[0].tipo]+" · "+dia(CMP[0].t),0);tag(TIPO[CMP[1].tipo]+" · "+dia(CMP[1].t),wa+gap);
+  compartilha(c.toDataURL("image/jpeg",.86),`${S.cur.nome} - antes e depois.jpg`)};
+
+/* ---------- instalar na tela de início ---------- */
+let pedido=null;const standalone=()=>matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();pedido=e;if(!standalone())$("#inst").hidden=false});
+if(!standalone())$("#inst").hidden=false;
+$("#instGo").onclick=async()=>{if(pedido){pedido.prompt();const r=await pedido.userChoice;if(r.outcome==="accepted")$("#inst").hidden=true;pedido=null;return}
+  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+  sheet(`<h3>Colocar na tela de início</h3>${ios?`<ol style="margin:0;padding-left:20px;display:grid;gap:8px;font-size:15px"><li>Abra este endereço no <b>Safari</b>.</li><li>Toque no botão <b>Compartilhar</b> (o quadrado com a seta para cima).</li><li>Role e toque em <b>Adicionar à Tela de Início</b>.</li><li>Toque em <b>Adicionar</b>. O ícone dourado <b>Fotos</b> aparece na tela.</li></ol>`
+    :`<ol style="margin:0;padding-left:20px;display:grid;gap:8px;font-size:15px"><li>Abra este endereço no <b>Chrome</b>.</li><li>Toque nos <b>três pontinhos</b>, no canto de cima.</li><li>Toque em <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.</li></ol>`}
+   <p class="mut" style="margin:0;font-size:13.5px">Depois é só tocar no ícone: abre direto, em tela cheia, sem passar por outro aplicativo. No primeiro uso, entre com o e-mail e a senha do CRM.</p><button class="btn btn-g" data-x>Entendi</button>`,(v,f)=>v.querySelector("[data-x]").onclick=f)};
+
+if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
+
+/* início */
+if(leSess())abreLista();else telaLogin();
+</script>
+</body>
+</html>
